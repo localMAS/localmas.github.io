@@ -1,0 +1,857 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Playlist Stats Lab</title>
+<script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.27.0/plotly.min.js"></script>
+<style>
+:root{
+  --bg:#f6f5f1;--surface:#ffffff;--surface2:#f0efe9;--text:#1d1c19;--muted:#6a6862;
+  --border:#e1dfd7;--grid:#e8e6df;--accent:#c2255c;--accent-soft:#fbe4ec;--good:#2b8a3e;--bad:#d9480f;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#131312;--surface:#1c1c1a;--surface2:#252522;--text:#ecebe6;--muted:#a19f97;
+    --border:#33322e;--grid:#2c2b28;--accent:#f06595;--accent-soft:#3a1d29;--good:#51cf66;--bad:#ff8a4c;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#131312;--surface:#1c1c1a;--surface2:#252522;--text:#ecebe6;--muted:#a19f97;
+  --border:#33322e;--grid:#2c2b28;--accent:#f06595;--accent-soft:#3a1d29;--good:#51cf66;--bad:#ff8a4c;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:56px}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:0 16px}
+a{color:var(--accent)}
+header.hero{padding:36px 0 20px}
+.hero h1{font-size:clamp(28px,5vw,44px);line-height:1.1;margin:0 0 8px;letter-spacing:-.02em}
+.hero p{color:var(--muted);max-width:720px;margin:0 0 18px}
+.btn{display:inline-flex;align-items:center;gap:8px;background:var(--accent);color:#fff;border:0;border-radius:999px;padding:9px 16px;font:600 14px system-ui;text-decoration:none;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--text);border:1px solid var(--border)}
+.btn.small{padding:6px 12px;font-size:13px}
+.btn:hover{filter:brightness(1.07)}
+nav.toc{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--border)}
+nav.toc .wrap{display:flex;gap:4px;overflow-x:auto;white-space:nowrap;padding-top:8px;padding-bottom:8px}
+nav.toc a{color:var(--muted);text-decoration:none;font-size:13px;padding:5px 10px;border-radius:999px}
+nav.toc a:hover{background:var(--surface2);color:var(--text)}
+section.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:22px;margin:22px 0}
+section.card h2{margin:0 0 4px;font-size:22px;letter-spacing:-.01em}
+.lede{color:var(--muted);margin:0 0 16px;max-width:820px}
+.num-tag{display:inline-block;font-size:12px;font-weight:700;color:var(--accent);background:var(--accent-soft);border-radius:6px;padding:1px 7px;margin-right:8px;vertical-align:3px}
+.controls{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:flex-end;margin:0 0 14px}
+.ctl{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.ctl.inline{flex-direction:row;align-items:center;gap:6px;font-size:13px;color:var(--text)}
+select,input[type=search],input[type=number]{font:14px system-ui;color:var(--text);background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:6px 8px;max-width:100%}
+input[type=range]{accent-color:var(--accent);width:150px}
+.grid2{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px}
+.grid2.even{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media (max-width:860px){.grid2,.grid2.even{grid-template-columns:minmax(0,1fr)}}
+.plot{width:100%;height:340px}
+.plot.tall{height:420px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-bottom:18px}
+.kpi{background:var(--surface2);border-radius:10px;padding:12px 14px}
+.kpi .v{font-size:24px;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.kpi .l{font-size:12px;color:var(--muted)}
+.tablewrap{overflow-x:auto;max-width:100%}
+table{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--border)}
+th{font-size:12px;color:var(--muted);font-weight:600}
+td.r,th.r{text-align:right}
+table.kv td:first-child{color:var(--muted)}
+table.kv td:last-child{text-align:right;font-weight:600}
+.callout{background:var(--surface2);border-left:3px solid var(--accent);padding:10px 14px;border-radius:6px;margin:12px 0;font-size:14px}
+.callout b{color:var(--text)}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.formula{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;background:var(--surface2);padding:2px 6px;border-radius:4px}
+.ct td{cursor:pointer;text-align:right}
+.ct td:first-child,.ct th:first-child{text-align:left;cursor:default;color:var(--muted)}
+.ct td.sel{outline:2px solid var(--accent);outline-offset:-2px}
+.ct td.tot,.ct th.tot{font-weight:700;cursor:default}
+.ct td.warn{color:var(--bad)}
+ol.shuffle{margin:6px 0;padding-left:24px;font-size:14px;max-height:280px;overflow:auto}
+ol.shuffle li.hit{color:var(--accent);font-weight:600}
+.big{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums}
+.statrow{display:flex;flex-wrap:wrap;gap:22px;margin:6px 0 10px}
+.statrow div .l{font-size:12px;color:var(--muted)}
+#tbl th{cursor:pointer;user-select:none;white-space:nowrap}
+#tbl td{white-space:nowrap}
+#tbl td.song{white-space:normal;min-width:180px}
+.pill{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:0}
+.q li{margin:0 0 10px}
+footer{color:var(--muted);font-size:13px;padding:10px 0 40px}
+</style>
+</head>
+<body>
+<header class="hero wrap">
+  <h1>Playlist Stats Lab</h1>
+  <p>149 songs from one YouTube playlist, turned into a dataset for exploring descriptive statistics, relationships between variables, probability and sampling. Change any control and the charts and numbers update.</p>
+  <a class="btn" href="https://www.youtube.com/watch?v=qORYO0atB6g&list=PLHMLIZDr5A9Q" target="_blank" rel="noopener">▶ Play the playlist on YouTube</a>
+  <a class="btn ghost" href="playlist.csv" download>Download playlist.csv</a>
+</header>
+
+<nav class="toc"><div class="wrap">
+  <a href="#overview">Overview</a><a href="#one-num">One number variable</a><a href="#one-cat">One category variable</a>
+  <a href="#scatter">Correlation</a><a href="#groups">Compare groups</a><a href="#two-cat">Two-way tables</a>
+  <a href="#shuffle">Shuffle probability</a><a href="#clt">Central Limit Theorem</a><a href="#ci">Confidence intervals</a>
+  <a href="#data">Data</a><a href="#questions">Questions</a>
+</div></nav>
+
+<main class="wrap">
+
+<section class="card" id="overview">
+  <h2><span class="num-tag">1</span>Overview</h2>
+  <p class="lede">The cases are songs. Each column is a variable. Before running any statistics, know what kind of variable you are working with.</p>
+  <div class="kpis" id="kpis"></div>
+  <div class="grid2">
+    <div>
+      <h3 class="small muted" style="margin:0 0 4px">Songs by release decade, colored by genre</h3>
+      <div id="ov-chart" class="plot"></div>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Variable</th><th>Type</th><th>Example</th></tr></thead>
+        <tbody>
+          <tr><td>Genre, Subgenre</td><td>Categorical (nominal)</td><td>Pop, Indie Folk</td></tr>
+          <tr><td>Artist country</td><td>Categorical (nominal)</td><td>USA, Japan</td></tr>
+          <tr><td>Languages</td><td>Categorical (can hold several)</td><td>Korean; English</td></tr>
+          <tr><td>Release era</td><td>Categorical (ordinal)</td><td>Before 2000 … 2020s</td></tr>
+          <tr><td>Length (seconds)</td><td>Quantitative (continuous)</td><td>275</td></tr>
+          <tr><td>Release / upload year</td><td>Quantitative (discrete)</td><td>1998</td></tr>
+          <tr><td>YouTube views</td><td>Quantitative (heavily skewed)</td><td>125,000,000</td></tr>
+          <tr><td>Credited artists</td><td>Quantitative (count)</td><td>1, 2, 3</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="card" id="one-num">
+  <h2><span class="num-tag">2</span>Describing one number variable</h2>
+  <p class="lede">Center (mean, median), spread (standard deviation, IQR), shape (skewness) and unusual values (outliers). The histogram and box plot share one axis; the QQ plot checks whether the data look normal.</p>
+  <div class="controls">
+    <label class="ctl">Variable<select id="one-var"></select></label>
+    <label class="ctl">Genre<select id="one-genre"></select></label>
+    <label class="ctl">Bins: <span id="one-bins-v">15</span><input type="range" id="one-bins" min="4" max="40" value="15"></label>
+    <label class="ctl inline"><input type="checkbox" id="one-lines" checked> Show mean and median</label>
+  </div>
+  <div class="grid2">
+    <div><div id="one-hist" class="plot tall"></div></div>
+    <div class="tablewrap"><table class="kv" id="one-stats"></table></div>
+  </div>
+  <div class="callout" id="one-note"></div>
+  <div class="grid2" style="margin-top:14px">
+    <div>
+      <h3 class="small muted" style="margin:0 0 4px">Normal QQ plot: points near the line mean the data look roughly normal</h3>
+      <div id="one-qq" class="plot"></div>
+    </div>
+    <div>
+      <h3 class="small muted" style="margin:0 0 8px">z-score and percentile of one song</h3>
+      <label class="ctl">Song<select id="one-song" style="width:100%"></select></label>
+      <div id="one-z" style="margin-top:12px"></div>
+    </div>
+  </div>
+</section>
+
+<section class="card" id="one-cat">
+  <h2><span class="num-tag">3</span>Describing one category variable</h2>
+  <p class="lede">For categorical data, we count. A relative frequency is a count divided by the total, which is also the probability that a randomly chosen song falls in that category.</p>
+  <div class="controls"><label class="ctl">Variable<select id="cat-var"></select></label></div>
+  <div class="grid2">
+    <div><div id="cat-chart" class="plot tall"></div></div>
+    <div class="tablewrap" style="max-height:440px;overflow:auto"><table id="cat-table"></table></div>
+  </div>
+</section>
+
+<section class="card" id="scatter">
+  <h2><span class="num-tag">4</span>Correlation and regression</h2>
+  <p class="lede">Pick two number variables. The line is the least-squares regression line. Hover over any point to see the song. Below, the residual plot shows what the line misses.</p>
+  <div class="controls">
+    <label class="ctl">x (explanatory)<select id="sc-x"></select></label>
+    <label class="ctl">y (response)<select id="sc-y"></select></label>
+    <label class="ctl">Color by<select id="sc-c"></select></label>
+    <label class="ctl inline"><input type="checkbox" id="sc-line" checked> Regression line</label>
+    <label class="ctl inline"><input type="checkbox" id="sc-jit"> Jitter points</label>
+  </div>
+  <div class="grid2">
+    <div><div id="sc-chart" class="plot tall"></div></div>
+    <div>
+      <table class="kv" id="sc-stats"></table>
+      <div class="callout" id="sc-note"></div>
+    </div>
+  </div>
+  <h3 class="small muted" style="margin:14px 0 4px">Residuals (actual − predicted) against x</h3>
+  <div id="sc-resid" class="plot" style="height:230px"></div>
+</section>
+
+<section class="card" id="groups">
+  <h2><span class="num-tag">5</span>Comparing groups (one-way ANOVA)</h2>
+  <p class="lede">Do group means differ by more than chance would explain? ANOVA compares the variation between group means to the variation within groups. Songs with an unknown value are left out.</p>
+  <div class="controls">
+    <label class="ctl">Number variable<select id="gr-num"></select></label>
+    <label class="ctl">Grouped by<select id="gr-cat"></select></label>
+    <label class="ctl">Leave out groups smaller than: <span id="gr-min-v">5</span><input type="range" id="gr-min" min="2" max="15" value="5"></label>
+  </div>
+  <div class="grid2">
+    <div><div id="gr-chart" class="plot tall"></div></div>
+    <div>
+      <div class="tablewrap"><table id="gr-table"></table></div>
+      <div class="callout" id="gr-note"></div>
+    </div>
+  </div>
+</section>
+
+<section class="card" id="two-cat">
+  <h2><span class="num-tag">6</span>Two-way tables, conditional probability and chi-square</h2>
+  <p class="lede">Cross two category variables. <b>Click any cell</b> to see the joint and conditional probabilities for that cell. The chi-square test asks whether the two variables are independent.</p>
+  <div class="controls">
+    <label class="ctl">Rows<select id="ct-r"></select></label>
+    <label class="ctl">Columns<select id="ct-c"></select></label>
+    <label class="ctl">Show<select id="ct-mode"><option value="n">Counts</option><option value="row">Row %</option><option value="col">Column %</option><option value="exp">Expected counts</option></select></label>
+    <label class="ctl inline"><input type="checkbox" id="ct-merge" checked> Merge categories with fewer than 5 songs into "Other"</label>
+  </div>
+  <div class="tablewrap"><table class="ct" id="ct-table"></table></div>
+  <div class="grid2 even" style="margin-top:14px">
+    <div class="callout" id="ct-prob" style="margin:0">Click a cell in the table.</div>
+    <div class="callout" id="ct-chi" style="margin:0"></div>
+  </div>
+  <h3 class="small muted" style="margin:16px 0 4px">Column breakdown within each row (100% stacked)</h3>
+  <div id="ct-chart" class="plot"></div>
+</section>
+
+<section class="card" id="shuffle">
+  <h2><span class="num-tag">7</span>Shuffle probability: simulation vs. exact answer</h2>
+  <p class="lede">Shuffle play picks <i>k</i> different songs at random. Run thousands of simulated shuffles and watch the observed proportion settle toward the exact probability (the Law of Large Numbers).</p>
+  <div class="controls">
+    <label class="ctl">Songs per shuffle (k): <span id="sh-k-v">10</span><input type="range" id="sh-k" min="2" max="30" value="10"></label>
+    <label class="ctl">Event<select id="sh-ev">
+      <option value="repeat">Two or more songs share a lead artist</option>
+      <option value="genre">At least one song is from the chosen genre</option>
+      <option value="english">Every song has English lyrics</option>
+    </select></label>
+    <label class="ctl">Chosen genre<select id="sh-g"></select></label>
+    <button class="btn small" id="sh-1">Shuffle once</button>
+    <button class="btn small" id="sh-1000">Run 1,000 shuffles</button>
+    <button class="btn small ghost" id="sh-reset">Reset</button>
+  </div>
+  <div class="statrow" id="sh-stats"></div>
+  <div class="grid2">
+    <div><div id="sh-run" class="plot"></div></div>
+    <div>
+      <h3 class="small muted" style="margin:0">Last shuffle</h3>
+      <ol class="shuffle" id="sh-list"><li class="muted">Press "Shuffle once".</li></ol>
+    </div>
+  </div>
+  <h3 class="small muted" style="margin:16px 0 4px" id="sh-hyper-t"></h3>
+  <div id="sh-hyper" class="plot" style="height:280px"></div>
+  <div class="callout small" id="sh-math"></div>
+</section>
+
+<section class="card" id="clt">
+  <h2><span class="num-tag">8</span>Sampling distributions and the Central Limit Theorem</h2>
+  <p class="lede">Treat the 149 songs as the whole population. Draw random samples of size <i>n</i> (with replacement) and record each sample's mean. Even when the population is skewed, the means pile up in a roughly normal shape as <i>n</i> grows.</p>
+  <div class="controls">
+    <label class="ctl">Variable<select id="clt-var"></select></label>
+    <label class="ctl">Sample size n: <span id="clt-n-v">10</span><input type="range" id="clt-n" min="1" max="60" value="10"></label>
+    <button class="btn small" id="clt-1">Draw 1 sample</button>
+    <button class="btn small" id="clt-100">Draw 100</button>
+    <button class="btn small" id="clt-1000">Draw 1,000</button>
+    <button class="btn small ghost" id="clt-reset">Reset</button>
+  </div>
+  <div class="statrow" id="clt-stats"></div>
+  <div class="grid2 even">
+    <div><h3 class="small muted" style="margin:0 0 4px">Population (all 149 songs)</h3><div id="clt-pop" class="plot"></div></div>
+    <div><h3 class="small muted" style="margin:0 0 4px">Distribution of sample means, with the normal curve the CLT predicts</h3><div id="clt-means" class="plot"></div></div>
+  </div>
+</section>
+
+<section class="card" id="ci">
+  <h2><span class="num-tag">9</span>What "95% confident" means</h2>
+  <p class="lede">Each line is a t-interval built from one random sample. The vertical line is the true population mean. In the long run, about 95% of 95% intervals capture it; the rest (in orange) miss.</p>
+  <div class="controls">
+    <label class="ctl">Variable<select id="ci-var"></select></label>
+    <label class="ctl">Sample size n: <span id="ci-n-v">15</span><input type="range" id="ci-n" min="3" max="60" value="15"></label>
+    <label class="ctl">Confidence<select id="ci-lvl"><option value="0.90">90%</option><option value="0.95" selected>95%</option><option value="0.99">99%</option></select></label>
+    <button class="btn small" id="ci-50">Draw 50 intervals</button>
+    <button class="btn small ghost" id="ci-reset">Reset</button>
+  </div>
+  <div class="statrow" id="ci-stats"></div>
+  <div id="ci-chart" class="plot tall"></div>
+</section>
+
+<section class="card" id="data">
+  <h2><span class="num-tag">10</span>The data</h2>
+  <p class="lede">Click a column header to sort. ▶ opens a YouTube search for that song.</p>
+  <div class="controls"><label class="ctl">Search<input type="search" id="tbl-q" placeholder="Artist, song, genre, country…"></label><span class="small muted" id="tbl-n"></span></div>
+  <div class="tablewrap" style="max-height:520px;overflow:auto"><table id="tbl"></table></div>
+</section>
+
+<section class="card" id="questions">
+  <h2><span class="num-tag">11</span>Questions to explore</h2>
+  <ol class="q">
+    <li><b>Skew.</b> In section 2, choose YouTube views. Compare the mean and the median. Which better describes a "typical" song, and why? Now choose log₁₀(views). What happened to the shape and to the outliers?</li>
+    <li><b>Normality.</b> Is song length roughly normal? Use the histogram, the QQ plot and the skewness. Which songs are outliers under the 1.5 × IQR rule?</li>
+    <li><b>z-scores.</b> Find the z-score of the longest song. Would a z-score that large be unusual if lengths really were normal?</li>
+    <li><b>Correlation is not causation.</b> In section 4, plot log₁₀(views) against upload year. Older uploads tend to have more views. Give two reasons other than "time on YouTube" that could explain this.</li>
+    <li><b>Regression.</b> Interpret the slope in context. Is a straight line a good model? Use the residual plot to decide.</li>
+    <li><b>ANOVA.</b> Do mean song lengths differ by genre? Check the rule of thumb that the largest group SD is less than twice the smallest. Why do we leave out very small groups?</li>
+    <li><b>Conditional probability.</b> In section 6, compare P(Hip-Hop | 2020s) with P(2020s | Hip-Hop). Why are they different numbers?</li>
+    <li><b>Independence.</b> Is language group independent of release era? What does the chi-square test say, and are its expected-count conditions met?</li>
+    <li><b>Birthday problem.</b> In section 7, what is the smallest shuffle size k for which a repeated lead artist is more likely than not? Why is it so small?</li>
+    <li><b>Hypergeometric.</b> For a 10-song shuffle, what is the expected number of Pop songs? Check your formula against the simulation.</li>
+    <li><b>CLT.</b> How large must n be before the sample means of <i>views</i> look normal? Compare with song length. Why the difference?</li>
+    <li><b>Confidence intervals.</b> What happens to interval width when n grows, and when you raise the confidence level? Does the capture rate change?</li>
+    <li><b>Sampling and bias.</b> This is one person's playlist, not a random sample. What population, if any, could these results describe?</li>
+    <li><b>Data quality.</b> Release years, genres and countries were filled in by hand, and some are uncertain or missing (see the Verify column in the CSV). How could errors in these fields change your conclusions?</li>
+  </ol>
+</section>
+
+<footer>
+  Data notes: song length is the length of the YouTube video. Views were captured on 2 December 2026, and upload year is estimated from YouTube's "N years ago" label, so it can be off by one. Release year, country, language and genre were compiled by hand; rows flagged in the CSV's Verify column need checking, and blank values appear here as "Unknown".
+  <br><span id="data-src"></span>
+</footer>
+</main>
+
+<script type="module">
+/* Data: the page reads playlist.csv from the same folder (this works on GitHub Pages or any web host).
+   If that fails, for example when the page is opened straight from disk, it uses the copy embedded below. */
+const EMBEDDED = /*DATA-START*/[{"Artist":"Beastie Boys","Song":"Intergalactic","Length_Seconds":"275","Release_Year":"1998","Upload_Year":"2009","Artist_Country":"USA","Languages":"English","Genre":"Hip-Hop","Subgenre":"Alternative Hip-Hop","Views":"125000000","Verify":""},{"Artist":"Phoebe Bridgers","Song":"Waiting Room","Length_Seconds":"394","Release_Year":"2014","Upload_Year":"2023","Artist_Country":"USA","Languages":"English","Genre":"Alternative/Indie","Subgenre":"Indie Folk","Views":"9700000","Verify":"Release_Year"},{"Artist":"Panic! At The Disco","Song":"Sad Clown","Length_Seconds":"229","Release_Year":"2022","Upload_Year":"2022","Artist_Country":"USA","Languages":"English","Genre":"Rock","Subgenre":"Pop Rock","Views":"1600000","Verify":""},{"Artist":"JISOO","Song":"ADDICTED","Length_Seconds":"180","Release_Year":"2026","Upload_Year":"2026","Artist_Country":"South Korea","Languages":"Korean; English","Genre":"Pop","Subgenre":"K-Pop","Views":"39000000","Verify":"Languages"},{"Artist":"The Marías","Song":"No One Noticed","Length_Seconds":"236","Release_Year":"2024","Upload_Year":"2024","Artist_Country":"USA","Languages":"English","Genre":"Alternative/Indie","Subgenre":"Dream Pop","Views":"73000000","Verify":""},{"Artist":"The Marías","Song":"Sienna","Length_Seconds":"225","Release_Year":"2024","Upload_Year":"2024","Artist_Country":"USA","Languages":"English","Genre":"Alternative/Indie","Subgenre":"Dream Pop","Views":"52000000","Verify":""},{"Artist":"LISA","Song":"SaWaDiKa","Length_Seconds":"187","Release_Year":"2026","Upload_Year":"2026","Artist_Country":"Thailand","Languages":"English; Thai","Genre":"Pop","Subgenre":"Dance Pop","Views":"255000000","Verify":"Languages"},{"Artist":"JENNIE","Song":"like JENNIE","Length_Seconds":"183","Release_Year":"2025","Upload_Year":"2025","Artist_Country":"South Korea","Languages":"Korean; English","Genre":"Pop","Subgenre":"K-Pop","Views":"308000000","Verify":""},{"Artist":"Ariana Grande","Song":"successful","Length_Seconds":"229","Release_Year":"2018","Upload_Year":"2018","Artist_Country":"USA","Languages":"English","Genre":"Pop","Subgenre":"Dance Pop","Views":"20000000","Verify":""},{"Artist":"George Michael","Song":"Cowboys and Angels","Length_Seconds":"437","Release_Year":"1990","Upload_Year":"2016","Artist_Country":"UK","Languages":"English","Genre":"Pop","Subgenre":"Jazz Pop","Views":"13000000","Verify":""},{"Artist":"Troye Sivan","Song":"Rush","Length_Seconds":"223","Release_Year":"2023","Upload_Year":"2023","Artist_Country":"Australia","Languages":"English","Genre":"Pop","Subgenre":"Dance Pop","Views":"63000000","Verify":""},{"Artist":"Robin Schulz, Francesco Yates","Song":"Sugar","Length_Seconds":"225","Release_Year":"2015","Upload_Year":"2015","Artist_Country":"Germany","Languages":"English","Genre":"Electronic","Subgenre":"Tropical House","Views":"883000000","Verify":""},{"Artist":"Childish Gambino","Song":"Les","Length_Seconds":"318","Release_Year":"2011","Upload_Year":"2024","Artist_Country":"USA","Languages":"English","Genre":"Hip-Hop","Subgenre":"Alternative Hip-Hop","Views":"6300000","Verify":""},{"Artist":"Morgan Wallen","Song":"Don't We","Length_Seconds":"192","Release_Year":"2025","Upload_Year":"2025","Artist_Country":"USA","Languages":"English","Genre":"Country","Subgenre":"Country Pop","Views":"7800000","Verify":""},{"Artist":"Goo Goo Dolls","Song":"Iris","Length_Seconds":"216","Release_Year":"1998","Upload_Year":"2010","Artist_Country":"USA","Languages":"English","Genre":"Rock","Subgenre":"Alternative Rock","Views":"837000000","Verify":""},{"Artist":"Montgomery Gentry","Song":"Something To Be Proud Of","Length_Seconds":"257","Release_Year":"2005","Upload_Year":"2010","Artist_Country":"USA","Languages":"English","Genre":"Country","Subgenre":"Contemporary Country","Views":"33000000","Verify":""},{"Artist":"Jason Aldean","Song":"Rearview Town","Length_Seconds":"191","Release_Year":"2018","Upload_Year":"2019","Artist_Country":"USA","Languages":"English","Genre":"Country","Subgenre":"Country Rock","Views":"63000000","Verify":""},{"Artist":"Toby Keith","Song":"Made In America","Length_Seconds":"194","Release_Year":"2011","Upload_Year":"2011","Artist_Country":"USA","Languages":"English","Genre":"Country","Subgenre":"Contemporary Country","Views":"32000000","Verify":""},{"Artist":"Ed Sheeran","Song":"Perfect","Length_Seconds":"282","Release_Year":"2017","Upload_Year":"2017","Artist_Country":"UK","Languages":"English","Genre":"Pop","Subgenre":"Pop Ballad","Views":"4200000000","Verify":""},{"Artist":"Bad Bunny","Song":"NUEVAYoL","Length_Seconds":"224","Release_Year":"2025","Upload_Year":"2025","Artist_Country":"Puerto Rico","Languages":"Spanish","Genre":"Latin","Subgenre":"Salsa","Views":"176000000","Verify":""},{"Artist":"Simple Plan","Song":"Perfect","Length_Seconds":"275","Release_Year":"2002","Upload_Year":"2009","Artist_Country":"Canada","Languages":"English","Genre":"Rock","Subgenre":"Pop Punk","Views":"310000000","Verify":""},{"Artist":"Drake","Song":"One Dance","Length_Seconds":"174","Release_Year":"2016","Upload_Year":"2018","Artist_Country":"Canada","Languages":"English","Genre":"Pop","Subgenre":"Dancehall Pop","Views":"146000000","Verify":""},{"Artist":"KAROL G, Judeline, rusowsky","Song":"BbY WOW","Length_Seconds":"226","Release_Year":"2026","Upload_Year":"2026","Artist_Country":"Colombia","Languages":"Spanish","Genre":"Latin","Subgenre":"Latin Pop","Views":"166000000","Verify":"Release_Year; Subgenre"},{"Artist":"Lucky Daye","Song":"That's You","Length_Seconds":"254","Release_Year":"2022","Upload_Year":"2023","Artist_Country":"USA","Languages":"English","Genre":"R&B","Subgenre":"Contemporary R&B","Views":"11000000","Verify":""},{"Artist":"Bring Me The Horizon, BABYMETAL","Song":"Kingslayer","Length_Seconds":"221","Release_Year":"2020","Upload_Year":"2020","Artist_Country":"UK","Languages":"English; Japanese","Genre":"Rock","Subgenre":"Metalcore","Views":"80000000","Verify":""},{"Artist":"PinkPantheress","Song":"Mosquito","Length_Seconds":"159","Release_Year":"2023","Upload_Year":"2023","Artist_Country":"UK","Languages":"English","Genre":"Pop","Subgenre":"UK Garage","Views":"5600000","Verify":""},{"Artist":"Natanya","Song":"Sofa Joy","Length_Seconds":"234","Release_Year":"2025","Upload_Year":"2025","Artist_Country":"","Languages":"English","Genre":"","Subgenre":"","Views":"382000","Verify":"Artist_Country; Genre; Subgenre"},{"Artist":"Red Velvet","Song":"Dumb Dumb","Length_Seconds":"203","Release_Year":"2015","Upload_Year":"2015","Artist_Country":"South Korea","Languages":"Korean","Genre":"Pop","Subgenre":"K-Pop","Views":"159000000","Verify":""},{"Artist":"Coldplay","Song":"Clocks","Length_Seconds":"256","Release_Year":"2002","Upload_Year":"2011","Artist_Country":"UK","Languages":"English","Genre":"Rock","Subgenre":"Alternative Rock","Views":"585000000","Verify":""},{"Artist":"Madonna","Song":"Jump","Length_Seconds":"214","Release_Year":"2005","Upload_Year":"2009","Artist_Country":"USA","Languages":"English","Genre":"Pop","Subgenre":"Dance Pop","Views":"36000000","Verify":""},{"Artist":"George Michael","Song":"Fastlove","Length_Seconds":"305","Release_Year":"1996","Upload_Year":"2010","Artist_Country":"UK","Languages":"English","Genre":"Pop","Subgenre":"Dance Pop","Views":"99000000","Verify":""},{"Artist":"Simply Red","Song":"Holding Back The Years","Length_Seconds":"267","Release_Year":"1985","Upload_Year":"2009","Artist_Country":"UK","Languages":"English","Genre":"Pop","Subgenre":"Sophisti-Pop","Views":"280000000","Verify":""},{"Artist":"Yanni","Song":"Within Attraction","Length_Seconds":"477","Release_Year":"1994","Upload_Year":"2020","Artist_Country":"Greece","Languages":"Instrumental","Genre":"New Age","Subgenre":"Instrumental","Views":"11000000","Verify":"Release_Year"},{"Artist":"Phantogram","Song":"Fall In Love","Length_Seconds":"229","Release_Year":"2013","Upload_Year":"2014","Artist_Country":"USA","Languages":"English","Genre":"Alternative/Indie","Subgenre":"Electronic Rock","Views":"23000000","Verify":""},{"Artist":"Spoon","Song":"Inside Out","Length_Seconds":"302","Release_Year":"2014","Upload_Year":"2014","Artist_Country":"USA","Languages":"English","Genre":"Alternative/Indie","Subgenre":"Indie Rock","Views":"5900000","Verify":""},{"Artist":"Neutral Milk Hotel","Song":"In the Aeroplane Over the Sea","Length_Seconds":"203","Release_Year":"1998","Upload_Year":"2025","Artist_Country":"USA","Languages":"English","Genre":"Alternative/Indie","Subgenre":"Indie Folk","Views":"2200000","Verify":""},{"Artist":"Q Lazzarus","Song":"Goodbye Horses","Length_Seconds":"364","Release_Year":"1988","Upload_Year":"2025","Artist_Country":"USA","Languages":"English","Genre":"Pop","Subgenre":"New Wave","Views":"1800000","Verify":""},{"Artist":"A$AP Rocky, Joe Fox, Kanye West","Song":"Jukebox Joints","Length_Seconds":"259","Release_Year":"2015","Upload_Year":"2015","Artist_Country":"USA","Languages":"English","Genre":"Hip-Hop","Subgenre":"Alternative Hip-Hop","Views":"21000000","Verify":""},{"Artist":"cyber$tar, Kate Havnevik","Song":"unlike me","Length_Seconds":"156","Release_Year":"2025","Upload_Year":"2025","Artist_Country":"","Languages":"English","Genre":"Electronic","Subgenre":"","Views":"1200000","Verify":"Artist_Country; Subgenre"},{"Artist":"dublon","Song":"Oyster Jam","Length_Seconds":"158","Release_Year":"2024","Upload_Year":"2024","Artist_Country":"","Languages":"","Genre":"","Subgenre":"","Views":"388000","Verify":"Artist_Country; Languages; Genre; Subgenre"},{"Artist":"AirplaneMode","Song":"Burning Slowly","Length_Seconds":"286","Release_Year":"2021","Upload_Year":"2021","Artist_Country":"","Languages":"English","Genre":"Electronic","Subgenre":"House","Views":"89000","Verify":"Artist_Country; Release_Year"},{"Artist":"brakence","Song":"hypochondriac","Length_Seconds":"164","Release_Year":"2022","Upload_Year":"2022","Artist_Country":"USA","Languages":"English","Genre":"Alternative/Indie","Subgenre":"Hyperpop","Views":"547000","Verify":""},{"Artist":"Bella Kay","Song":"marrow","Length_Seconds":"193","Release_Year":"2026","Upload_Year":"2026","Artist_Country":"","Languages":"English","Genre":"","Subgenre":"","Views":"385000","Verify":"Artist_Country; Genre; Subgenre"},{"Artist":"Lil Peep, Lil Tracy","Song":"witchblades","Length_Seconds":"163","Release_Year":"2017","Upload_Year":"2017","Artist_Country":"USA","Languages":"English","Genre":"Hip-Hop","Subgenre":"Emo Rap","Views":"320000000","Verify":"Release_Year"},{"Artist":"underscores","Song":"Lovefield","Length_Seconds":"233","Release_Year":"2026","Upload_Year":"2026","Artist_Country":"USA","Languages":"English","Genre":"Alternative/Indie","Subgenre":"Hyperpop","Views":"463000","Verify":"Release_Year"},{"Artist":"Griselda","Song":"DR BIRDS","Length_Seconds":"256","Release_Year":"2019","Upload_Year":"2020","Artist_Country":"USA","Languages":"English","Genre":"Hip-Hop","Subgenre":"Boom Bap","Views":"11000000","Verify":""},{"Artist":"The Weeknd","Song":"Blinding Lights","Length_Seconds":"263","Release_Year":"2019","Upload_Year":"2020","Artist_Country":"Canada","Languages":"English","Genre":"Pop","Subgenre":"Synth-Pop","Views":"1000000000","Verify":""},{"Artist":"Adele","Song":"Someone Like You","Length_Seconds":"285","Release_Year":"2011","Upload_Year":"2011","Artist_Country":"UK","Languages":"English","Genre":"Pop","Subgenre":"Pop Ballad","Views":"2600000000","Verify":""},{"Artist":"Ed Sheeran","Song":"Shape of You","Length_Seconds":"264","Release_Year":"2017","Upload_Year":"2017","Artist_Country":"UK","Languages":"English","Genre":"Pop","Subgenre":"Dance Pop","Views":"6800000000","Verify":""},{"Artist":"OneRepublic","Song":"Counting Stars","Length_Seconds":"284","Release_Year":"2013","Upload_Year":"2013","Artist_Country":"USA","Languages":"English","Genre":"Pop","Subgenre":"Pop Rock","Views":"4500000000","Verify":""},{"Artist":"Kanye West","Song":"Homecoming","Length_Seconds":"205","Release_Year":"2007","Upload_Year":"2009","Artist_Country":"USA","Languages":"English","Genre":"Hip-Hop","Subgenre":"Pop Rap","Views":"140000000","Verify":""},{"Artist":"Mary J. Blige","Song":"Take Me As I Am","Length_Seconds":"252","Release_Year":"2005","Upload_Year":"2009","Artist_Country":"USA","Languages":"English","Genre":"R&B","Subgenre":"Hip-Hop Soul","Views":"38000000","Verify":""},{"Artist":"BLACKstreet","Song":"We Gonna Take You Back (Lude) / Don't Leave Me","Length_Seconds":"318","Release_Year":"1996","Upload_Year":"2015","Artist_Country":"USA","Languages":"English","Genre":"R&B","Subgenre":"Contemporary R&B","Views":"365000","Verify":""},{"Artist":"Mavado, Nicki Minaj","Song":"Give It All To Me","Length_Seconds":"232","Release_Year":"2013","Upload_Year":"2013","Artist_Country":"Jamaica","Languages":"English; Jamaican Patois","Genre":"Reggae","Subgenre":"Dancehall","Views":"100000000","Verify":""},{"Artist":"Mikado","Song":"La Pli Si Tol","Length_Seconds":"139","Release_Year":"2024","Upload_Year":"2024","Artist_Country":"","Languages":"French Creole","Genre":"","Subgenre":"","Views":"6000000","Verify":"Artist_Country; Languages; Genre; Subgenre"},{"Artist":"Drake","Song":"Polar Opposites","Length_Seconds":"253","Release_Year":"2023","Upload_Year":"2023","Artist_Country":"Canada","Languages":"English","Genre":"R&B","Subgenre":"Alternative R&B","Views":"12000000","Verify":""},{"Artist":"The Weeknd","Song":"Wicked Games","Length_Seconds":"282","Release_Year":"2011","Upload_Year":"2012","Artist_Country":"Canada","Languages":"English","Genre":"R&B","Subgenre":"Alternative R&B","Views":"306000000","Verify":""},{"Artist":"LIL NAAY","Song":"PERRA","Length_Seconds":"182","Release_Year":"2026","Upload_Year":"2026","Artist_Country":"","Languages":"Spanish","Genre":"Latin","Subgenre":"","Views":"35000","Verify":"Artist_Country; Subgenre"},{"Artist":"Miguel, Kendrick Lamar","Song":"How Many Drinks?","Length_Seconds":"270","Release_Year":"2013","Upload_Year":"2013","Artist_Country":"USA","Languages":"English","Genre":"R&B","Subgenre":"Contemporary R&B","Views":"8000000","Verify":""},{"Artist":"Romeo Santos","Song":"Imitadora","Length_Seconds":"236","Release_Year":"2017","Upload_Year":"2017","Artist_Country":"USA","Languages":"Spanish","Genre":"Latin","Subgenre":"Bachata","Views":"837000000","Verify":""},{"Artist":"Lil Baby","Song":"350","Length_Seconds":"194","Release_Year":"2024","Upload_Year":"2024","Artist_Country":"USA","Languages":"English","Genre":"Hip-Hop","Subgenre":"Trap","Views":"17000000","Verify":"Release_Year"},{"Artist":"Red Hot Chili Peppers","Song":"Soul To Squeeze","Length_Seconds":"293","Release_Year":"1993","Upload_Year":"2011","Artist_Country":"USA","Languages":"English","Genre":"Rock","Subgenre":"Alternative Rock","Views":"116000000","Verify":""},{"Artist":"J. Cole","Song":"Too Deep For The Intro","Length_Seconds":"226","Release_Year":"2024","Upload_Year":"2024","Artist_Country":"USA","Languages":"English","Genre":"Hip-Hop","Subgenre":"Conscious Hip-Hop","Views":"3400000","Verify":""},{"Artist":"Michael Jackson","Song":"Get on the Floor","Length_Seconds":"282","Release_Year":"1979","Upload_Year":"2016","Artist_Country":"USA","Languages":"English","Genre":"R&B","Subgenre":"Disco","Views":"13000000","Verify":""},{"Artist":"Michael Jackson","Song":"You Rock My World","Length_Seconds":"345","Release_Year":"2001","Upload_Year":"2009","Artist_Country":"USA","Languages":"English","Genre":"Pop","Subgenre":"Dance Pop","Views":"156000000","Verify":""},{"Artist":"fakemink","Song":"Easter Pink","Length_Seconds":"88","Release_Year":"2025","Upload_Year":"2025","Artist_Country":"UK","Languages":"English","Genre":"Hip-Hop","Subgenre":"Underground Rap","Views":"4300000","Verify":"Release_Year"},{"Artist":"fakemink","Song":"Sniffany","Length_Seconds":"89","Release_Year":"2025","Upload_Year":"2025","Artist_Country":"UK","Languages":"English","Genre":"Hip-Hop","Subgenre":"Underground Rap","Views":"335000","Verify":"Release_Year"},{"Artist":"Che, OsamaSon","Song":"HELLRAISER","Length_Seconds":"183","Release_Year":"2025","Upload_Year":"2025","Artist_Country":"USA","Languages":"English","Genre":"Hip-Hop","Subgenre":"Rage","Views":"1500000","Verify":""},{"Artist":"OsamaSon","Song":"Fool","Length_Seconds":"126","Release_Year":"2025","Upload_Year":"2025","Artist_Country":"USA","Languages":"English","Genre":"Hip-Hop","Subgenre":"Rage","Views":"797000","Verify":"Release_Year"},{"Artist":"xaviersobased","Song":"in the yo","Length_Seconds":"171","Release_Year":"2024","Upload_Year":"2024","Artist_Country":"USA","Languages":"English","Genre":"Hip-Hop","Subgenre":"Jerk","Views":"253000","Verify":"Release_Year"},{"Artist":"xaviersobased, ss3bby, yaridubz","Song":"double whammy","Length_Seconds":"122","Release_Year":"2025","Upload_Year":"2025","Artist_Country":"USA","Languages":"English","Genre":"Hip-Hop","Subgenre":"Jerk","Views":"1100000","Verify":"Release_Year"},{"Artist":"Tears For Fears","Song":"Until I Drown","Length_Seconds":"203","Release_Year":"1995","Upload_Year":"2017","Artist_Country":"UK","Languages":"English","Genre":"Rock","Subgenre":"Pop Rock","Views":"2400000","Verify":"Release_Year; Subgenre"},{"Artist":"Drake","Song":"Find Your Love","Length_Seconds":"209","Release_Year":"2010","Upload_Year":"2019","Artist_Country":"Canada","Languages":"English","Genre":"R&B","Subgenre":"Contemporary R&B","Views":"9900000","Verify":""},{"Artist":"Muse","Song":"Plug In Baby","Length_Seconds":"221","Release_Year":"2001","Upload_Year":"2010","Artist_Country":"UK","Languages":"English","Genre":"Rock","Subgenre":"Alternative Rock","Views":"48000000","Verify":""},{"Artist":"George Michael","Song":"You Have Been Loved","Length_Seconds":"332","Release_Year":"1996","Upload_Year":"2016","Artist_Country":"UK","Languages":"English","Genre":"Pop","Subgenre":"Pop Ballad","Views":"8500000","Verify":""},{"Artist":"Lodoni","Song":"Never Wanna Leave You","Length_Seconds":"148","Release_Year":"2026","Upload_Year":"2026","Artist_Country":"","Languages":"English","Genre":"","Subgenre":"","Views":"4700","Verify":"Artist_Country; Genre; Subgenre"},{"Artist":"Zach Sobiech","Song":"Clouds","Length_Seconds":"194","Release_Year":"2012","Upload_Year":"2013","Artist_Country":"USA","Languages":"English","Genre":"Alternative/Indie","Subgenre":"Folk Pop","Views":"23000000","Verify":""},{"Artist":"Azteck, DJ Koko, Kurt D","Song":"Everything's Alright","Length_Seconds":"131","Release_Year":"2026","Upload_Year":"2026","Artist_Country":"","Languages":"English","Genre":"Electronic","Subgenre":"","Views":"1700000","Verify":"Artist_Country; Subgenre"},{"Artist":"ASIAN KUNG-FU GENERATION","Song":"Re:Re:","Length_Seconds":"341","Release_Year":"2004","Upload_Year":"2019","Artist_Country":"Japan","Languages":"Japanese","Genre":"Rock","Subgenre":"J-Rock","Views":"10000000","Verify":""},{"Artist":"Necry Talkie","Song":"Smoke and Blue (煙とブルー)","Length_Seconds":"243","Release_Year":"2026","Upload_Year":"2026","Artist_Country":"Japan","Languages":"Japanese","Genre":"Rock","Subgenre":"J-Rock","Views":"1400000","Verify":""},{"Artist":"Venoflame","Song":"self doubt (自我懷疑)","Length_Seconds":"126","Release_Year":"2026","Upload_Year":"2026","Artist_Country":"","Languages":"","Genre":"","Subgenre":"","Views":"280000","Verify":"Artist_Country; Languages; Genre; Subgenre"},{"Artist":"Sienna Spiro","Song":"You Stole The Show","Length_Seconds":"208","Release_Year":"2025","Upload_Year":"2025","Artist_Country":"UK","Languages":"English","Genre":"Pop","Subgenre":"Pop Ballad","Views":"23000000","Verify":""},{"Artist":"Nicki Minaj, Drake","Song":"Moment 4 Life","Length_Seconds":"282","Release_Year":"2010","Upload_Year":"2011","Artist_Country":"USA","Languages":"English","Genre":"Hip-Hop","Subgenre":"Pop Rap","Views":"119000000","Verify":""},{"Artist":"Olivia Dean","Song":"Man I Need","Length_Seconds":"202","Release_Year":"2025","Upload_Year":"2025","Artist_Country":"UK","Languages":"English","Genre":"R&B","Subgenre":"Neo Soul","Views":"135000000","Verify":""},{"Artist":"Justin Timberlake, JAY-Z","Song":"Suit & Tie","Length_Seconds":"330","Release_Year":"2013","Upload_Year":"2013","Artist_Country":"USA","Languages":"English","Genre":"Pop","Subgenre":"Funk Pop","Views":"208000000","Verify":""},{"Artist":"Mariah the Scientist","Song":"Like You Never","Length_Seconds":"214","Release_Year":"2025","Upload_Year":"2025","Artist_Country":"USA","Languages":"English","Genre":"R&B","Subgenre":"Alternative R&B","Views":"2500000","Verify":"Release_Year"},{"Artist":"Mariah the Scientist","Song":"Sacrifice","Length_Seconds":"200","Release_Year":"2025","Upload_Year":"2025","Artist_Country":"USA","Languages":"English","Genre":"R&B","Subgenre":"Alternative R&B","Views":"10000000","Verify":"Release_Year"},{"Artist":"PinkPantheress","Song":"Girl Like Me","Length_Seconds":"157","Release_Year":"2025","Upload_Year":"2026","Artist_Country":"UK","Languages":"English","Genre":"Pop","Subgenre":"UK Garage","Views":"24000000","Verify":"Release_Year"},{"Artist":"Frank Ocean","Song":"Pyramids","Length_Seconds":"593","Release_Year":"2012","Upload_Year":"2018","Artist_Country":"USA","Languages":"English","Genre":"R&B","Subgenre":"Alternative R&B","Views":"91000000","Verify":""},{"Artist":"Maroon 5","Song":"She Will Be Loved","Length_Seconds":"258","Release_Year":"2002","Upload_Year":"2018","Artist_Country":"USA","Languages":"English","Genre":"Pop","Subgenre":"Pop Rock","Views":"277000000","Verify":""},{"Artist":"Noah Kahan","Song":"Pain Is Cold Water (Live From Fenway Park)","Length_Seconds":"141","Release_Year":"2024","Upload_Year":"2024","Artist_Country":"USA","Languages":"English","Genre":"Alternative/Indie","Subgenre":"Indie Folk","Views":"802000","Verify":"Release_Year"},{"Artist":"Lizzy McAlpine","Song":"Pancakes For Dinner","Length_Seconds":"235","Release_Year":"2020","Upload_Year":"2020","Artist_Country":"USA","Languages":"English","Genre":"Alternative/Indie","Subgenre":"Indie Pop","Views":"1200000","Verify":""},{"Artist":"Phoebe Bridgers","Song":"Graceland Too","Length_Seconds":"237","Release_Year":"2020","Upload_Year":"2020","Artist_Country":"USA","Languages":"English","Genre":"Alternative/Indie","Subgenre":"Indie Folk","Views":"4900000","Verify":""},{"Artist":"Harry Styles","Song":"Sign of the Times","Length_Seconds":"342","Release_Year":"2017","Upload_Year":"2017","Artist_Country":"UK","Languages":"English","Genre":"Pop","Subgenre":"Pop Rock","Views":"1600000000","Verify":""},{"Artist":"Noah Kahan","Song":"Call Your Mom","Length_Seconds":"281","Release_Year":"2022","Upload_Year":"2023","Artist_Country":"USA","Languages":"English","Genre":"Alternative/Indie","Subgenre":"Indie Folk","Views":"21000000","Verify":""},{"Artist":"Harry Styles","Song":"Boyfriends","Length_Seconds":"195","Release_Year":"2022","Upload_Year":"2022","Artist_Country":"UK","Languages":"English","Genre":"Pop","Subgenre":"Acoustic Pop","Views":"7300000","Verify":""},{"Artist":"Lizzy McAlpine","Song":"Peach","Length_Seconds":"198","Release_Year":"2026","Upload_Year":"2026","Artist_Country":"USA","Languages":"English","Genre":"Alternative/Indie","Subgenre":"Indie Folk","Views":"41000","Verify":"Release_Year"},{"Artist":"The Cure","Song":"Friday I'm In Love","Length_Seconds":"215","Release_Year":"1992","Upload_Year":"2010","Artist_Country":"UK","Languages":"English","Genre":"Rock","Subgenre":"Alternative Rock","Views":"166000000","Verify":""},{"Artist":"Olivia Rodrigo","Song":"cigarette smoke","Length_Seconds":"341","Release_Year":"2026","Upload_Year":"2026","Artist_Country":"USA","Languages":"English","Genre":"Pop","Subgenre":"Pop Rock","Views":"9400000","Verify":"Release_Year; Subgenre"},{"Artist":"Radiohead","Song":"Fake Plastic Trees","Length_Seconds":"293","Release_Year":"1995","Upload_Year":"2015","Artist_Country":"UK","Languages":"English","Genre":"Rock","Subgenre":"Alternative Rock","Views":"100000000","Verify":""},{"Artist":"Britney Spears","Song":"Lucky","Length_Seconds":"248","Release_Year":"2000","Upload_Year":"2009","Artist_Country":"USA","Languages":"English","Genre":"Pop","Subgenre":"Teen Pop","Views":"243000000","Verify":""},{"Artist":"Snow Patrol","Song":"Chasing Cars","Length_Seconds":"222","Release_Year":"2006","Upload_Year":"2009","Artist_Country":"UK","Languages":"English","Genre":"Rock","Subgenre":"Alternative Rock","Views":"443000000","Verify":""},{"Artist":"Current Joys","Song":"Kids","Length_Seconds":"270","Release_Year":"2018","Upload_Year":"2024","Artist_Country":"USA","Languages":"English","Genre":"Alternative/Indie","Subgenre":"Indie Rock","Views":"31000000","Verify":""},{"Artist":"Drake, Kanye West","Song":"All My Love (Flashing Lights Remix)","Length_Seconds":"231","Release_Year":"2022","Upload_Year":"2022","Artist_Country":"Canada","Languages":"English","Genre":"Hip-Hop","Subgenre":"Pop Rap","Views":"2200","Verify":"Release_Year"},{"Artist":"Frank Sinatra","Song":"I've Got You Under My Skin","Length_Seconds":"224","Release_Year":"1956","Upload_Year":"2018","Artist_Country":"USA","Languages":"English","Genre":"Jazz","Subgenre":"Swing","Views":"17000000","Verify":""},{"Artist":"Romeo Santos","Song":"Imitadora","Length_Seconds":"236","Release_Year":"2017","Upload_Year":"2022","Artist_Country":"USA","Languages":"Spanish","Genre":"Latin","Subgenre":"Bachata","Views":"89000000","Verify":""},{"Artist":"Ne-Yo","Song":"Miss Independent","Length_Seconds":"278","Release_Year":"2008","Upload_Year":"2010","Artist_Country":"USA","Languages":"English","Genre":"R&B","Subgenre":"Contemporary R&B","Views":"689000000","Verify":""},{"Artist":"Solange","Song":"Losing You","Length_Seconds":"261","Release_Year":"2012","Upload_Year":"2012","Artist_Country":"USA","Languages":"English","Genre":"R&B","Subgenre":"Alternative R&B","Views":"37000000","Verify":""},{"Artist":"Khamari","Song":"I Love Lucy","Length_Seconds":"195","Release_Year":"2025","Upload_Year":"2025","Artist_Country":"USA","Languages":"English","Genre":"R&B","Subgenre":"Alternative R&B","Views":"1300000","Verify":"Release_Year"},{"Artist":"Khamari","Song":"These Four Walls","Length_Seconds":"193","Release_Year":"2023","Upload_Year":"2023","Artist_Country":"USA","Languages":"English","Genre":"R&B","Subgenre":"Alternative R&B","Views":"5100000","Verify":"Release_Year"},{"Artist":"Lady Gaga","Song":"Summerboy","Length_Seconds":"254","Release_Year":"2008","Upload_Year":"2018","Artist_Country":"USA","Languages":"English","Genre":"Pop","Subgenre":"Dance Pop","Views":"12000000","Verify":""},{"Artist":"Solange","Song":"Lovers In The Parking Lot","Length_Seconds":"269","Release_Year":"2012","Upload_Year":"2013","Artist_Country":"USA","Languages":"English","Genre":"R&B","Subgenre":"Alternative R&B","Views":"8100000","Verify":""},{"Artist":"TRK","Song":"COMMENT","Length_Seconds":"166","Release_Year":"2026","Upload_Year":"2026","Artist_Country":"","Languages":"French","Genre":"Hip-Hop","Subgenre":"French Rap","Views":"11000000","Verify":"Artist_Country; Languages; Genre; Subgenre"},{"Artist":"Døpelym","Song":"GANGSTA BEBE","Length_Seconds":"136","Release_Year":"2026","Upload_Year":"2026","Artist_Country":"","Languages":"French","Genre":"","Subgenre":"","Views":"936000","Verify":"Artist_Country; Languages; Genre; Subgenre"},{"Artist":"Fally Ipupa, Joé Dwèt Filé","Song":"Doucement","Length_Seconds":"227","Release_Year":"2026","Upload_Year":"2026","Artist_Country":"DR Congo","Languages":"French; Lingala","Genre":"Afropop","Subgenre":"Kompa","Views":"21000000","Verify":"Languages; Subgenre"},{"Artist":"Harley","Song":"7 VIE LA","Length_Seconds":"163","Release_Year":"2025","Upload_Year":"2025","Artist_Country":"","Languages":"","Genre":"","Subgenre":"","Views":"1400000","Verify":"Artist_Country; Languages; Genre; Subgenre"},{"Artist":"Tiakola","Song":"Lifestyle","Length_Seconds":"202","Release_Year":"2026","Upload_Year":"2026","Artist_Country":"France","Languages":"French","Genre":"Hip-Hop","Subgenre":"French Rap","Views":"4200000","Verify":""},{"Artist":"Tiakola","Song":"Offbeat Melo","Length_Seconds":"255","Release_Year":"2026","Upload_Year":"2026","Artist_Country":"France","Languages":"French","Genre":"Hip-Hop","Subgenre":"French Rap","Views":"48000000","Verify":""},{"Artist":"Tiakola","Song":"Chameleon","Length_Seconds":"211","Release_Year":"2026","Upload_Year":"2026","Artist_Country":"France","Languages":"French","Genre":"Hip-Hop","Subgenre":"French Rap","Views":"8700000","Verify":""},{"Artist":"Fally Ipupa","Song":"Deux Êtres","Length_Seconds":"314","Release_Year":"2026","Upload_Year":"2026","Artist_Country":"DR Congo","Languages":"French; Lingala","Genre":"Afropop","Subgenre":"Congolese Rumba","Views":"67000000","Verify":"Release_Year; Languages"},{"Artist":"Aya Nakamura","Song":"Djadja","Length_Seconds":"175","Release_Year":"2018","Upload_Year":"2018","Artist_Country":"France","Languages":"French","Genre":"Afropop","Subgenre":"French Afropop","Views":"1000000000","Verify":""},{"Artist":"Aya Nakamura","Song":"La dot","Length_Seconds":"211","Release_Year":"2018","Upload_Year":"2019","Artist_Country":"France","Languages":"French","Genre":"Afropop","Subgenre":"French Afropop","Views":"124000000","Verify":""},{"Artist":"PinkPantheress","Song":"Illegal","Length_Seconds":"153","Release_Year":"2025","Upload_Year":"2025","Artist_Country":"UK","Languages":"English","Genre":"Pop","Subgenre":"UK Garage","Views":"44000000","Verify":""},{"Artist":"Weezer","Song":"Island In The Sun","Length_Seconds":"201","Release_Year":"2001","Upload_Year":"2009","Artist_Country":"USA","Languages":"English","Genre":"Rock","Subgenre":"Power Pop","Views":"113000000","Verify":""},{"Artist":"Shihoko Hirata","Song":"Heaven","Length_Seconds":"180","Release_Year":"2008","Upload_Year":"2020","Artist_Country":"Japan","Languages":"English","Genre":"Soundtrack","Subgenre":"Video Game Music","Views":"11000000","Verify":""},{"Artist":"Brody Dalle","Song":"Rat Race","Length_Seconds":"223","Release_Year":"2014","Upload_Year":"2014","Artist_Country":"Australia","Languages":"English","Genre":"Rock","Subgenre":"Punk Rock","Views":"2500000","Verify":""},{"Artist":"Lyn","Song":"Beneath the Mask -rain-","Length_Seconds":"279","Release_Year":"2016","Upload_Year":"2018","Artist_Country":"Japan","Languages":"English","Genre":"Soundtrack","Subgenre":"Video Game Music","Views":"4000000","Verify":""},{"Artist":"MOB CHOIR","Song":"99.9","Length_Seconds":"189","Release_Year":"2019","Upload_Year":"2020","Artist_Country":"Japan","Languages":"Japanese","Genre":"Soundtrack","Subgenre":"Anime Music","Views":"4900000","Verify":""},{"Artist":"Lotus Juice","Song":"Color Your Night","Length_Seconds":"228","Release_Year":"2024","Upload_Year":"2024","Artist_Country":"Japan","Languages":"English","Genre":"Soundtrack","Subgenre":"Video Game Music","Views":"41000000","Verify":""},{"Artist":"YOASOBI","Song":"Racing Into The Night","Length_Seconds":"262","Release_Year":"2019","Upload_Year":"2020","Artist_Country":"Japan","Languages":"Japanese","Genre":"Pop","Subgenre":"J-Pop","Views":"56000000","Verify":""},{"Artist":"Kanaria","Song":"BRAIN","Length_Seconds":"157","Release_Year":"2024","Upload_Year":"2024","Artist_Country":"Japan","Languages":"Japanese","Genre":"Pop","Subgenre":"Vocaloid","Views":"41000000","Verify":"Release_Year"},{"Artist":"Jamiroquai","Song":"Virtual Insanity","Length_Seconds":"235","Release_Year":"1996","Upload_Year":"2009","Artist_Country":"UK","Languages":"English","Genre":"Jazz","Subgenre":"Acid Jazz","Views":"397000000","Verify":""},{"Artist":"Lady Gaga, Bruno Mars","Song":"Die With A Smile","Length_Seconds":"253","Release_Year":"2024","Upload_Year":"2024","Artist_Country":"USA","Languages":"English","Genre":"Pop","Subgenre":"Pop Ballad","Views":"1900000000","Verify":""},{"Artist":"Jake Miller","Song":"WHITE NIGHT","Length_Seconds":"139","Release_Year":"2024","Upload_Year":"2024","Artist_Country":"USA","Languages":"English","Genre":"Pop","Subgenre":"","Views":"20000000","Verify":"Artist_Country; Subgenre"},{"Artist":"Fleetwood Mac","Song":"Dreams","Length_Seconds":"258","Release_Year":"1977","Upload_Year":"2015","Artist_Country":"UK","Languages":"English","Genre":"Rock","Subgenre":"Soft Rock","Views":"235000000","Verify":""},{"Artist":"Fleetwood Mac","Song":"Second Hand News","Length_Seconds":"177","Release_Year":"1977","Upload_Year":"2017","Artist_Country":"UK","Languages":"English","Genre":"Rock","Subgenre":"Soft Rock","Views":"11000000","Verify":""},{"Artist":"Red Hot Chili Peppers","Song":"Scar Tissue","Length_Seconds":"221","Release_Year":"1999","Upload_Year":"2011","Artist_Country":"USA","Languages":"English","Genre":"Rock","Subgenre":"Alternative Rock","Views":"654000000","Verify":""},{"Artist":"Playboi Carti","Song":"Location","Length_Seconds":"169","Release_Year":"2017","Upload_Year":"2017","Artist_Country":"USA","Languages":"English","Genre":"Hip-Hop","Subgenre":"Trap","Views":"33000000","Verify":""},{"Artist":"Ken Carson","Song":"Green Room","Length_Seconds":"189","Release_Year":"2021","Upload_Year":"2023","Artist_Country":"USA","Languages":"English","Genre":"Hip-Hop","Subgenre":"Rage","Views":"5100000","Verify":""},{"Artist":"Lil Uzi Vert","Song":"20 Min","Length_Seconds":"221","Release_Year":"2017","Upload_Year":"2018","Artist_Country":"USA","Languages":"English","Genre":"Hip-Hop","Subgenre":"Trap","Views":"261000000","Verify":""},{"Artist":"David Byrne","Song":"Strange Overtones","Length_Seconds":"258","Release_Year":"2008","Upload_Year":"2023","Artist_Country":"USA","Languages":"English","Genre":"Rock","Subgenre":"Art Rock","Views":"423000","Verify":""},{"Artist":"Blue Öyster Cult","Song":"Harvest Moon","Length_Seconds":"296","Release_Year":"1998","Upload_Year":"2009","Artist_Country":"USA","Languages":"English","Genre":"Rock","Subgenre":"Hard Rock","Views":"777000","Verify":""},{"Artist":"The Glitch Mob","Song":"A Dream Within A Dream","Length_Seconds":"322","Release_Year":"2010","Upload_Year":"2020","Artist_Country":"USA","Languages":"Instrumental","Genre":"Electronic","Subgenre":"Glitch Hop","Views":"528000","Verify":""},{"Artist":"Bruno Mars","Song":"Treasure","Length_Seconds":"192","Release_Year":"2013","Upload_Year":"2013","Artist_Country":"USA","Languages":"English","Genre":"Pop","Subgenre":"Funk Pop","Views":"785000000","Verify":""},{"Artist":"Hot Chip","Song":"I Feel Better","Length_Seconds":"218","Release_Year":"2010","Upload_Year":"2019","Artist_Country":"UK","Languages":"English","Genre":"Electronic","Subgenre":"Synth-Pop","Views":"1000000","Verify":""},{"Artist":"That Handsome Devil","Song":"Charlie's Inferno","Length_Seconds":"225","Release_Year":"2008","Upload_Year":"2011","Artist_Country":"USA","Languages":"English","Genre":"Rock","Subgenre":"Alternative Rock","Views":"1400000","Verify":"Release_Year; Subgenre"},{"Artist":"The Go! Team","Song":"Mayday","Length_Seconds":"202","Release_Year":"2018","Upload_Year":"2018","Artist_Country":"UK","Languages":"English","Genre":"Alternative/Indie","Subgenre":"Indie Pop","Views":"510000","Verify":""},{"Artist":"tUnE-yArDs","Song":"Real Thing","Length_Seconds":"213","Release_Year":"2014","Upload_Year":"2014","Artist_Country":"USA","Languages":"English","Genre":"Alternative/Indie","Subgenre":"Art Pop","Views":"562000","Verify":""},{"Artist":"Sylvan Esso","Song":"Ferris Wheel","Length_Seconds":"189","Release_Year":"2017","Upload_Year":"2020","Artist_Country":"USA","Languages":"English","Genre":"Electronic","Subgenre":"Electropop","Views":"1400000","Verify":""}]/*DATA-END*/;
+function parseCSV(text){
+  const out=[]; let row=[], f='', q=false;
+  for (let i=0;i<text.length;i++){
+    const ch=text[i];
+    if (q){ if (ch==='"'){ if (text[i+1]==='"'){ f+='"'; i++; } else q=false; } else f+=ch; }
+    else if (ch==='"') q=true;
+    else if (ch===','){ row.push(f); f=''; }
+    else if (ch==='\n'||ch==='\r'){ if (ch==='\r'&&text[i+1]==='\n') i++; row.push(f); f=''; if (row.some(x=>x!=='')) out.push(row); row=[]; }
+    else f+=ch;
+  }
+  row.push(f); if (row.some(x=>x!=='')) out.push(row);
+  const head=out.shift().map(h=>h.replace(/^﻿/,'').trim());
+  return out.map(r=>Object.fromEntries(head.map((h,i)=>[h, r[i]??''])));
+}
+async function loadData(){
+  try {
+    if (location.protocol==='file:') throw new Error('local file');
+    const res = await fetch('playlist.csv', {cache:'no-cache'});
+    if (!res.ok) throw new Error(res.status);
+    const d = parseCSV(await res.text());
+    if (!d.length || !('Song' in d[0])) throw new Error('empty');
+    return {data:d, src:'playlist.csv'};
+  } catch (e) { return {data:EMBEDDED, src:'the copy embedded in this page'}; }
+}
+const {data:DATA, src:DATA_SRC} = await loadData();
+
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const CFG = {responsive:true, displaylogo:false, modeBarButtonsToRemove:['lasso2d','select2d','autoScale2d']};
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const ax = (o={}) => Object.assign({gridcolor:css('--grid'), zerolinecolor:css('--grid'), linecolor:css('--border'), automargin:true}, o);
+function lay(o={}){
+  const r = Object.assign({paper_bgcolor:'rgba(0,0,0,0)', plot_bgcolor:'rgba(0,0,0,0)',
+    font:{family:'system-ui,-apple-system,Segoe UI,sans-serif', size:12, color:css('--text')},
+    margin:{l:56,r:16,t:16,b:48}, showlegend:false, hovermode:'closest',
+    legend:{orientation:'h', y:-0.2, font:{size:11}}}, o);
+  r.xaxis = ax(o.xaxis); r.yaxis = ax(o.yaxis);
+  if (o.yaxis2) r.yaxis2 = ax(o.yaxis2);
+  return r;
+}
+const fmt = (x,d=2) => (x==null || !isFinite(x)) ? '—' : Number(x).toLocaleString(undefined,{minimumFractionDigits:d, maximumFractionDigits:d});
+function abbr(v){
+  const a = Math.abs(v);
+  if (a>=1e9) return (v/1e9).toFixed(a>=1e10?0:2)+'B';
+  if (a>=1e6) return (v/1e6).toFixed(a>=1e7?0:1)+'M';
+  if (a>=1e3) return (v/1e3).toFixed(a>=1e4?0:1)+'K';
+  return v.toFixed(0);
+}
+const mmss = s => Math.floor(s/60)+':'+String(Math.round(s%60)).padStart(2,'0');
+const pFmt = p => !isFinite(p) ? '—' : p < 0.0001 ? '< 0.0001' : p.toFixed(4);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const countBy = arr => arr.reduce((m,x)=>(m[x]=(m[x]||0)+1,m),{});
+const pct = x => (100*x).toFixed(1)+'%';
+
+/* ---------- statistics ---------- */
+const S = {
+  mean: a => a.reduce((s,x)=>s+x,0)/a.length,
+  q(sorted,p){ const h=(sorted.length-1)*p, lo=Math.floor(h); return sorted[lo]+(sorted[Math.min(lo+1,sorted.length-1)]-sorted[lo])*(h-lo); },
+  sd(a, pop=false){ const m=S.mean(a); return Math.sqrt(a.reduce((s,x)=>s+(x-m)**2,0)/(a.length-(pop?0:1))); },
+  skew(a){ const n=a.length, m=S.mean(a), sd=S.sd(a); return n/((n-1)*(n-2))*a.reduce((s,x)=>s+((x-m)/sd)**3,0); }
+};
+function lgamma(x){
+  const c=[0.99999999999980993,676.5203681218851,-1259.1392167224028,771.32342877765313,-176.61502916214059,12.507343278686905,-0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];
+  if (x<0.5) return Math.log(Math.PI/Math.abs(Math.sin(Math.PI*x))) - lgamma(1-x);
+  x -= 1; let a=c[0]; const t=x+7.5;
+  for (let i=1;i<9;i++) a += c[i]/(x+i);
+  return 0.5*Math.log(2*Math.PI)+(x+0.5)*Math.log(t)-t+Math.log(a);
+}
+function betacf(a,b,x){
+  const FP=1e-300; let qab=a+b, qap=a+1, qam=a-1, c=1, d=1-qab*x/qap;
+  if (Math.abs(d)<FP) d=FP; d=1/d; let h=d;
+  for (let m=1;m<=300;m++){
+    const m2=2*m; let aa=m*(b-m)*x/((qam+m2)*(a+m2));
+    d=1+aa*d; if(Math.abs(d)<FP)d=FP; c=1+aa/c; if(Math.abs(c)<FP)c=FP; d=1/d; h*=d*c;
+    aa=-(a+m)*(qab+m)*x/((a+m2)*(qap+m2));
+    d=1+aa*d; if(Math.abs(d)<FP)d=FP; c=1+aa/c; if(Math.abs(c)<FP)c=FP; d=1/d;
+    const del=d*c; h*=del; if (Math.abs(del-1)<3e-14) break;
+  }
+  return h;
+}
+function ibeta(x,a,b){
+  if (x<=0) return 0; if (x>=1) return 1;
+  const bt=Math.exp(lgamma(a+b)-lgamma(a)-lgamma(b)+a*Math.log(x)+b*Math.log(1-x));
+  return x<(a+1)/(a+b+2) ? bt*betacf(a,b,x)/a : 1-bt*betacf(b,a,1-x)/b;
+}
+const tP2 = (t,df) => ibeta(df/(df+t*t), df/2, 0.5);            // two-sided p
+const fP  = (F,d1,d2) => F<=0 ? 1 : ibeta(d2/(d2+d1*F), d2/2, d1/2);
+function gammaP(a,x){
+  if (x<=0) return 0;
+  if (x<a+1){ let ap=a, sum=1/a, del=sum; for(let n=0;n<1000;n++){ ap++; del*=x/ap; sum+=del; if(Math.abs(del)<Math.abs(sum)*1e-15) break; } return sum*Math.exp(-x+a*Math.log(x)-lgamma(a)); }
+  let b=x+1-a, c=1e300, d=1/b, h=d;
+  for (let i=1;i<1000;i++){ const an=-i*(i-a); b+=2; d=an*d+b; if(Math.abs(d)<1e-300)d=1e-300; c=b+an/c; if(Math.abs(c)<1e-300)c=1e-300; d=1/d; const del=d*c; h*=del; if(Math.abs(del-1)<1e-15) break; }
+  return 1-Math.exp(-x+a*Math.log(x)-lgamma(a))*h;
+}
+const chiP = (x,df) => 1-gammaP(df/2, x/2);
+function tCrit(conf, df){ const alpha=1-conf; let lo=0, hi=200; for(let i=0;i<100;i++){ const m=(lo+hi)/2; if (tP2(m,df)>alpha) lo=m; else hi=m; } return (lo+hi)/2; }
+function normCdf(z){ return 0.5*(1+Math.sign(z)*(1-ibetaErfc(Math.abs(z)/Math.SQRT2))); }
+function ibetaErfc(x){ return 1-gammaP(0.5, x*x); } // erf(x) = P(1/2, x^2)
+function normInv(p){ let lo=-10, hi=10; for(let i=0;i<80;i++){ const m=(lo+hi)/2; if (normCdf(m)<p) lo=m; else hi=m; } return (lo+hi)/2; }
+const normPdf = (x,m,s) => Math.exp(-0.5*((x-m)/s)**2)/(s*Math.sqrt(2*Math.PI));
+function choose(n,k){ if (k<0||k>n) return 0; let r=1; for (let i=1;i<=k;i++) r = r*(n-k+i)/i; return r; }
+function sampleIdx(N,k){ const a=[...Array(N).keys()]; for (let i=0;i<k;i++){ const j=i+Math.floor(Math.random()*(N-i)); [a[i],a[j]]=[a[j],a[i]]; } return a.slice(0,k); }
+function linreg(x,y){
+  const n=x.length, mx=S.mean(x), my=S.mean(y);
+  let sxx=0, syy=0, sxy=0; for (let i=0;i<n;i++){ sxx+=(x[i]-mx)**2; syy+=(y[i]-my)**2; sxy+=(x[i]-mx)*(y[i]-my); }
+  const b=sxy/sxx, a=my-b*mx, r=sxy/Math.sqrt(sxx*syy);
+  const resid=x.map((xi,i)=>y[i]-(a+b*xi)); const sse=resid.reduce((s,e)=>s+e*e,0);
+  const se=Math.sqrt(sse/(n-2)), seb=se/Math.sqrt(sxx), t=b/seb;
+  return {n,a,b,r,r2:r*r,resid,se,seb,t,p:tP2(Math.abs(t),n-2)};
+}
+
+/* ---------- data ---------- */
+const rows = DATA.map((d,i) => {
+  const artists = d.Artist.split(',').map(s=>s.trim());
+  const langs = d.Languages || '';
+  const rel = d.Release_Year==='' ? null : +d.Release_Year;
+  const views = +d.Views;
+  return {
+    id:i+1, artist:d.Artist, lead:artists[0], song:d.Song, len:+d.Length_Seconds, rel, up:+d.Upload_Year,
+    country:d.Artist_Country||'Unknown', langs:langs||'Unknown', genre:d.Genre||'Unknown', sub:d.Subgenre||'Unknown',
+    views, logv:Math.log10(views), gap: rel==null ? null : +d.Upload_Year-rel, nart:artists.length,
+    english: langs.split(';').map(s=>s.trim()).includes('English'),
+    decade: rel==null ? 'Unknown' : (Math.floor(rel/10)*10)+'s',
+    era: rel==null ? 'Unknown' : rel<2000 ? 'Before 2000' : rel<2010 ? '2000s' : rel<2020 ? '2010s' : '2020s',
+    langGroup: !langs ? 'Unknown' : langs==='Instrumental' ? 'Instrumental' : langs.includes(';') ? 'Multilingual' : langs==='English' ? 'English only' : 'Non-English',
+    countryGroup: !d.Artist_Country ? 'Unknown' : ['USA','UK'].includes(d.Artist_Country) ? d.Artist_Country : 'Other',
+    collab: artists.length>1 ? 'Collaboration' : 'Solo credit'
+  };
+});
+const N = rows.length;
+const NUM = {
+  len:{label:'Song length (seconds)', d:1},
+  rel:{label:'Release year', d:1},
+  up:{label:'Upload year', d:1},
+  views:{label:'YouTube views', abbr:true},
+  logv:{label:'log₁₀(views)', d:2},
+  gap:{label:'Years from release to upload', d:1},
+  nart:{label:'Number of credited artists', d:2}
+};
+const CAT = {genre:'Genre', sub:'Subgenre', era:'Release era', decade:'Release decade', langGroup:'Language group', countryGroup:'Country (USA / UK / Other)', country:'Artist country', collab:'Solo credit vs. collaboration'};
+const nf = (key,x) => NUM[key].abbr ? abbr(x) : fmt(x, NUM[key].d);
+const TOTALS = {}; Object.keys(CAT).forEach(k => TOTALS[k] = countBy(rows.map(r=>r[k])));
+const MERGEABLE = ['genre','sub','country','decade'];
+const catOf = (r,key,merge) => (merge && MERGEABLE.includes(key) && r[key]!=='Unknown' && TOTALS[key][r[key]]<5) ? 'Other' : r[key];
+const FIXED = {era:['Before 2000','2000s','2010s','2020s'], collab:['Solo credit','Collaboration'], langGroup:['English only','Non-English','Multilingual','Instrumental'], countryGroup:['USA','UK','Other']};
+function levels(key, cats){
+  const u=[...new Set(cats)], tail=x=>(x==='Other'||x==='Unknown')?1:0;
+  if (FIXED[key]) return FIXED[key].filter(x=>u.includes(x)).concat(u.filter(x=>!FIXED[key].includes(x)).sort());
+  if (key==='decade') return u.sort((a,b)=>tail(a)-tail(b)||a.localeCompare(b));
+  const c=countBy(cats); return u.sort((a,b)=>tail(a)-tail(b)||c[b]-c[a]||a.localeCompare(b));
+}
+const PAL = ['#4263eb','#e8590c','#2b8a3e','#ae3ec9','#d6336c','#0c8599','#f08c00','#74b816','#7048e8','#c92a2a','#1c7ed6','#a61e4d','#5f3dc4','#087f5b'];
+const GREY = '#8a8a85';
+const GENRES = levels('genre', rows.map(r=>r.genre));
+const colorMap = (lv) => { const m={}; let i=0; lv.forEach(l => m[l] = (l==='Unknown'||l==='Other') ? GREY : PAL[i++ % PAL.length]); return m; };
+const GCOL = colorMap(GENRES);
+const label = r => `${r.song} — ${r.artist}`;
+
+function fill(sel, entries, value){ sel.innerHTML = entries.map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join(''); if (value!=null) sel.value=value; }
+const numEntries = Object.entries(NUM).map(([k,v])=>[k,v.label]);
+const catEntries = Object.entries(CAT);
+
+/* ---------- 1. overview ---------- */
+function renderOverview(){
+  const totalLen = rows.reduce((s,r)=>s+r.len,0);
+  const langs = new Set(rows.flatMap(r=>r.langs.split(';').map(s=>s.trim())).filter(l=>l!=='Unknown'&&l!=='Instrumental'));
+  const countries = new Set(rows.map(r=>r.country).filter(c=>c!=='Unknown'));
+  const top = rows.reduce((a,b)=>b.views>a.views?b:a);
+  const relSorted = rows.filter(r=>r.rel!=null).map(r=>r.rel).sort((a,b)=>a-b);
+  const k = [
+    [N,'songs'], [new Set(rows.map(r=>r.lead)).size,'different lead artists'],
+    [`${Math.floor(totalLen/3600)}h ${Math.round(totalLen%3600/60)}m`,'total running time'],
+    [`${relSorted[0]}–${relSorted[relSorted.length-1]}`,'release years'],
+    [countries.size,'artist countries'], [langs.size,'lyric languages'],
+    [abbr(rows.reduce((s,r)=>s+r.views,0)),'total YouTube views'],
+    [abbr(top.views), `most viewed: ${top.song}`]
+  ];
+  $('#kpis').innerHTML = k.map(([v,l])=>`<div class="kpi"><div class="v">${esc(v)}</div><div class="l">${esc(l)}</div></div>`).join('');
+  const dec = levels('decade', rows.map(r=>r.decade)).filter(d=>d!=='Unknown');
+  const gl = levels('genre', rows.map(r=>catOf(r,'genre',true)));
+  const gc = colorMap(gl);
+  const traces = gl.map(g => ({type:'bar', name:g, x:dec, y:dec.map(d=>rows.filter(r=>r.decade===d && catOf(r,'genre',true)===g).length), marker:{color:gc[g]}, hovertemplate:`${g}: %{y}<extra>%{x}</extra>`}));
+  Plotly.react('ov-chart', traces, lay({barmode:'stack', showlegend:true, legend:{orientation:'h', y:-0.18, font:{size:11}}, margin:{l:44,r:10,t:10,b:30}, yaxis:{title:{text:'Songs'}}}), CFG);
+}
+
+/* ---------- 2. one number variable ---------- */
+function mode(v){
+  const c=countBy(v), mx=Math.max(...Object.values(c));
+  if (mx===1) return 'none (all values differ)';
+  const m=Object.keys(c).filter(k=>c[k]===mx).map(Number).sort((a,b)=>a-b);
+  return (m.length>3 ? m.slice(0,3).join(', ')+'…' : m.join(', ')) + ` (×${mx})`;
+}
+function summary(v){
+  const s=[...v].sort((a,b)=>a-b), n=v.length, m=S.mean(v), sd=n>1?S.sd(v):NaN;
+  const q1=S.q(s,.25), med=S.q(s,.5), q3=S.q(s,.75), iqr=q3-q1;
+  return {n, mean:m, median:med, sd, var:sd*sd, min:s[0], q1, q3, max:s[n-1], range:s[n-1]-s[0], iqr, skew:n>2&&sd>0?S.skew(v):NaN, lo:q1-1.5*iqr, hi:q3+1.5*iqr};
+}
+function renderOne(){
+  const key=$('#one-var').value, g=$('#one-genre').value, bins=+$('#one-bins').value;
+  $('#one-bins-v').textContent = bins;
+  const sub = rows.filter(r => (g==='All'||r.genre===g) && r[key]!=null);
+  const v = sub.map(r=>r[key]);
+  if (v.length<3){ $('#one-stats').innerHTML='<tr><td>Not enough songs in this group.</td></tr>'; return; }
+  const st = summary(v), f = x => nf(key,x);
+  const outl = sub.filter(r=>r[key]<st.lo||r[key]>st.hi);
+  $('#one-stats').innerHTML = [
+    ['Number of songs (n)', st.n], ['Mean (x̄)', f(st.mean)], ['Median', f(st.median)], ['Mode', mode(v)],
+    ['Standard deviation (s)', f(st.sd)], ['Variance (s²)', NUM[key].abbr ? abbr(st.var) : fmt(st.var, 2)],
+    ['Minimum', f(st.min)], ['Q1 (25th percentile)', f(st.q1)], ['Q3 (75th percentile)', f(st.q3)], ['Maximum', f(st.max)],
+    ['Range', f(st.range)], ['IQR = Q3 − Q1', f(st.iqr)], ['Skewness', fmt(st.skew,2)],
+    ['Outlier fences (1.5 × IQR)', `${f(st.lo)} to ${f(st.hi)}`], ['Outliers', outl.length]
+  ].map(([a,b])=>`<tr><td>${a}</td><td>${esc(b)}</td></tr>`).join('');
+  const shape = !isFinite(st.skew) ? '' : Math.abs(st.skew)<0.5 ? 'roughly symmetric' : st.skew>0 ? 'skewed right (a long tail of high values)' : 'skewed left (a long tail of low values)';
+  const rel = st.mean>st.median ? 'greater than' : st.mean<st.median ? 'less than' : 'equal to';
+  const extra = key==='len' ? ` That's ${mmss(st.mean)} on average, with a median of ${mmss(st.median)}.` : '';
+  $('#one-note').innerHTML = `The distribution is <b>${shape}</b>. The mean is ${rel} the median, because the mean is pulled toward extreme values and the median is not.${extra}` +
+    (outl.length ? ` <br><b>Outliers:</b> ${outl.slice(0,8).map(r=>`${esc(r.song)} (${f(r[key])})`).join(', ')}${outl.length>8?` and ${outl.length-8} more`:''}.` : ' <br>No outliers under the 1.5 × IQR rule.');
+  const acc = css('--accent'), size = (st.max-st.min)/bins || 1;
+  const shapes = [], ann = [];
+  if ($('#one-lines').checked){
+    [['Mean',st.mean,acc,'dash'],['Median',st.median,css('--text'),'dot']].forEach(([n,x,c,d],i)=>{
+      shapes.push({type:'line', xref:'x', yref:'paper', x0:x, x1:x, y0:0.27, y1:1, line:{color:c,width:2,dash:d}});
+      ann.push({x, y:1, xref:'x', yref:'paper', text:`${n} ${f(x)}`, showarrow:false, yanchor:'bottom', xanchor:i?'right':'left', font:{size:11,color:c}});
+    });
+  }
+  Plotly.react('one-hist', [
+    {type:'histogram', x:v, xbins:{start:st.min, end:st.max+size*0.001, size}, marker:{color:GCOL[g]||'#4263eb', line:{color:css('--surface'),width:1}}, hovertemplate:'%{x}<br>%{y} songs<extra></extra>'},
+    {type:'box', x:v, yaxis:'y2', name:'', orientation:'h', boxpoints:'outliers', text:sub.map(label), hoveron:'points', hovertemplate:'%{text}<br>%{x}<extra></extra>', marker:{color:acc}, line:{color:css('--muted')}, fillcolor:'rgba(0,0,0,0)'}
+  ], lay({margin:{l:50,r:12,t:24,b:44}, xaxis:{title:{text:NUM[key].label}, anchor:'y2'}, yaxis:{domain:[0.27,1], title:{text:'Songs'}}, yaxis2:{domain:[0,0.18], showticklabels:false, showgrid:false}, shapes, annotations:ann, bargap:0.02}), CFG);
+  // QQ
+  const ord = sub.slice().sort((a,b)=>a[key]-b[key]), n=ord.length;
+  const th = ord.map((_,i)=>normInv((i+1-0.375)/(n+0.25)));
+  const zs = ord.map(r=>(r[key]-st.mean)/st.sd);
+  Plotly.react('one-qq', [
+    {type:'scatter', mode:'lines', x:[-3,3], y:[-3,3], line:{color:css('--muted'),dash:'dash',width:1}, hoverinfo:'skip'},
+    {type:'scatter', mode:'markers', x:th, y:zs, text:ord.map(r=>`${label(r)}<br>${f(r[key])}`), hovertemplate:'%{text}<br>z = %{y:.2f}<extra></extra>', marker:{color:ord.map(r=>GCOL[r.genre]), size:7, opacity:.85}}
+  ], lay({xaxis:{title:{text:'Expected z if normal'}}, yaxis:{title:{text:'Observed z-score'}}}), CFG);
+  // z-score song list
+  const sel=$('#one-song'), prev=sel.value;
+  fill(sel, sub.slice().sort((a,b)=>a.song.localeCompare(b.song)).map(r=>[r.id,label(r)]));
+  if ([...sel.options].some(o=>o.value===prev)) sel.value=prev;
+  renderZ(st, sub, key);
+}
+function renderZ(st, sub, key){
+  const r = rows[+$('#one-song').value-1]; if (!r) return;
+  const x=r[key], z=(x-st.mean)/st.sd, below=sub.filter(s=>s[key]<=x).length/sub.length;
+  $('#one-z').innerHTML = `<div class="statrow">
+    <div><div class="l">Value</div><div class="big">${nf(key,x)}</div></div>
+    <div><div class="l">z-score</div><div class="big">${fmt(z,2)}</div></div>
+    <div><div class="l">Percentile in this group</div><div class="big">${Math.round(below*100)}th</div></div></div>
+    <div class="small muted"><span class="formula">z = (x − x̄) / s = (${nf(key,x)} − ${nf(key,st.mean)}) / ${nf(key,st.sd)}</span><br>
+    This song is ${fmt(Math.abs(z),2)} standard deviations ${z>=0?'above':'below'} the mean. If the data were normal, about ${pct(1-normCdf(Math.abs(z)))} of songs would be at least this far ${z>=0?'above':'below'} it; in this data it's ${pct(z>=0?sub.filter(s=>s[key]>=x).length/sub.length:below)}.</div>`;
+}
+
+/* ---------- 3. one category variable ---------- */
+function renderCat(){
+  const key=$('#cat-var').value, cats=rows.map(r=>r[key]), lv=levels(key,cats), c=countBy(cats);
+  const col = key==='genre' ? GCOL : colorMap(lv);
+  const h = Math.max(340, lv.length*24+80);
+  document.getElementById('cat-chart').style.height = h+'px';
+  Plotly.react('cat-chart', [{type:'bar', orientation:'h', y:lv, x:lv.map(l=>c[l]), marker:{color:lv.map(l=>col[l])}, text:lv.map(l=>c[l]), textposition:'outside', cliponaxis:false, hovertemplate:'%{y}: %{x} songs<extra></extra>'}],
+    lay({margin:{l:10,r:30,t:10,b:40}, yaxis:{autorange:'reversed', automargin:true}, xaxis:{title:{text:'Number of songs'}}}), CFG);
+  let cum=0;
+  $('#cat-table').innerHTML = `<thead><tr><th>${esc(CAT[key])}</th><th class="r">Count</th><th class="r">Relative freq.</th><th class="r">Cumulative</th></tr></thead><tbody>` +
+    lv.map(l=>{ cum+=c[l]; return `<tr><td><span class="pill" style="background:${col[l]}"></span>${esc(l)}</td><td class="r">${c[l]}</td><td class="r">${pct(c[l]/N)}</td><td class="r">${pct(cum/N)}</td></tr>`; }).join('') +
+    `<tr><td><b>Total</b></td><td class="r"><b>${N}</b></td><td class="r"><b>100%</b></td><td></td></tr></tbody>`;
+}
+
+/* ---------- 4. scatter / regression ---------- */
+const jitterSeed = rows.map(()=>[Math.random()-0.5, Math.random()-0.5]);
+function renderScatter(){
+  const xk=$('#sc-x').value, yk=$('#sc-y').value, ck=$('#sc-c').value, jit=$('#sc-jit').checked;
+  const sub=rows.filter(r=>r[xk]!=null&&r[yk]!=null);
+  const x=sub.map(r=>r[xk]), y=sub.map(r=>r[yk]);
+  const spread = a => { const s=summary(a); return (s.max-s.min)||1; };
+  const jx = jit ? spread(x)*0.015 : 0, jy = jit ? spread(y)*0.015 : 0;
+  const cats = sub.map(r=>catOf(r,ck,true)), lv=levels(ck,cats), col = ck==='genre' ? colorMap(levels('genre',rows.map(r=>catOf(r,'genre',true)))) : colorMap(lv);
+  const traces = lv.map(l => { const s=sub.filter((r,i)=>cats[i]===l); return {type:'scatter', mode:'markers', name:l,
+    x:s.map(r=>r[xk]+jitterSeed[r.id-1][0]*jx), y:s.map(r=>r[yk]+jitterSeed[r.id-1][1]*jy),
+    text:s.map(r=>`${label(r)}<br>${NUM[xk].label}: ${nf(xk,r[xk])}<br>${NUM[yk].label}: ${nf(yk,r[yk])}`), hovertemplate:'%{text}<extra></extra>',
+    marker:{color:col[l], size:8, opacity:.85, line:{width:.5, color:css('--surface')}}}; });
+  const L = linreg(x,y);
+  const xs=[Math.min(...x), Math.max(...x)];
+  if ($('#sc-line').checked) traces.push({type:'scatter', mode:'lines', name:'Least-squares line', x:xs, y:xs.map(v=>L.a+L.b*v), line:{color:css('--text'), width:2}, hoverinfo:'skip'});
+  Plotly.react('sc-chart', traces, lay({showlegend:true, legend:{orientation:'h', y:-0.22, font:{size:11}}, xaxis:{title:{text:NUM[xk].label}}, yaxis:{title:{text:NUM[yk].label}}, margin:{l:56,r:12,t:12,b:40}}), CFG);
+  const strength = Math.abs(L.r)<0.1 ? 'essentially no' : Math.abs(L.r)<0.3 ? 'a weak' : Math.abs(L.r)<0.6 ? 'a moderate' : 'a strong';
+  const dir = L.r>0 ? 'positive' : 'negative';
+  const bTxt = NUM[yk].abbr ? abbr(L.b) : fmt(L.b, Math.abs(L.b)<0.1?4:3);
+  $('#sc-stats').innerHTML = [
+    ['n', L.n], ['Correlation r', fmt(L.r,3)], ['r²', fmt(L.r2,3)],
+    ['Intercept a', NUM[yk].abbr ? abbr(L.a) : fmt(L.a,3)], ['Slope b', bTxt],
+    ['Std. error of slope', NUM[yk].abbr ? abbr(L.seb) : fmt(L.seb,4)], ['t = b / SE', fmt(L.t,2)], ['p-value (H₀: slope = 0)', pFmt(L.p)]
+  ].map(([a,b])=>`<tr><td>${a}</td><td>${esc(b)}</td></tr>`).join('');
+  $('#sc-note').innerHTML = `<span class="formula">ŷ = ${NUM[yk].abbr?abbr(L.a):fmt(L.a,3)} ${L.b<0?'−':'+'} ${NUM[yk].abbr?abbr(Math.abs(L.b)):fmt(Math.abs(L.b),Math.abs(L.b)<0.1?4:3)} · x</span><br>
+    There is ${strength} ${Math.abs(L.r)>=0.1?dir:''} linear relationship. For each one-unit increase in <i>${esc(NUM[xk].label)}</i>, the predicted <i>${esc(NUM[yk].label)}</i> changes by ${bTxt}.
+    The line explains ${pct(L.r2)} of the variation in y. ${L.p<0.05 ? 'The slope is statistically significant at the 5% level' : 'The slope is not statistically significant at the 5% level'} (p = ${pFmt(L.p)}). Remember: correlation alone does not show causation.`;
+  Plotly.react('sc-resid', [
+    {type:'scatter', mode:'markers', x, y:L.resid, text:sub.map(label), hovertemplate:'%{text}<br>residual %{y:.3s}<extra></extra>', marker:{color:sub.map(r=>GCOL[r.genre]), size:6, opacity:.8}}
+  ], lay({margin:{l:56,r:12,t:8,b:40}, xaxis:{title:{text:NUM[xk].label}}, yaxis:{title:{text:'Residual'}, zeroline:true, zerolinecolor:css('--muted'), zerolinewidth:1.5}}), CFG);
+}
+
+/* ---------- 5. ANOVA ---------- */
+function renderGroups(){
+  const nk=$('#gr-num').value, ck=$('#gr-cat').value, mn=+$('#gr-min').value;
+  $('#gr-min-v').textContent = mn;
+  const sub=rows.filter(r=>r[nk]!=null && r[ck]!=='Unknown');
+  const lvAll = levels(ck, sub.map(r=>r[ck]));
+  const groups = lvAll.map(l=>({l, rs:sub.filter(r=>r[ck]===l)})).filter(g=>g.rs.length>=mn);
+  const dropped = lvAll.length-groups.length;
+  const col = ck==='genre' ? GCOL : colorMap(lvAll);
+  Plotly.react('gr-chart', groups.map(g=>({type:'box', name:g.l, y:g.rs.map(r=>r[nk]), boxpoints:'all', jitter:.45, pointpos:0, boxmean:true,
+    text:g.rs.map(label), hoveron:'points', hovertemplate:'%{text}<br>%{y}<extra></extra>', marker:{color:col[g.l], size:5, opacity:.7}, line:{color:col[g.l]}, fillcolor:'rgba(0,0,0,0)'})),
+    lay({xaxis:{tickangle:-30}, yaxis:{title:{text:NUM[nk].label}}, margin:{l:56,r:12,t:12,b:80}}), CFG);
+  if (groups.length<2){ $('#gr-table').innerHTML=''; $('#gr-note').innerHTML='Fewer than two groups are large enough. Lower the minimum group size.'; return; }
+  const all = groups.flatMap(g=>g.rs.map(r=>r[nk])), gm=S.mean(all);
+  let ssb=0, ssw=0; const st = groups.map(g=>{ const v=g.rs.map(r=>r[nk]), m=S.mean(v), s=summary(v); ssb+=v.length*(m-gm)**2; ssw+=v.reduce((a,x)=>a+(x-m)**2,0); return {l:g.l, n:v.length, m, med:s.median, sd:s.sd}; });
+  const k=groups.length, Nn=all.length, d1=k-1, d2=Nn-k, F=(ssb/d1)/(ssw/d2), p=fP(F,d1,d2), eta=ssb/(ssb+ssw);
+  const sds=st.map(s=>s.sd).filter(isFinite), ratio=Math.max(...sds)/Math.min(...sds);
+  $('#gr-table').innerHTML = `<thead><tr><th>Group</th><th class="r">n</th><th class="r">Mean</th><th class="r">Median</th><th class="r">SD</th></tr></thead><tbody>` +
+    st.map(s=>`<tr><td><span class="pill" style="background:${col[s.l]}"></span>${esc(s.l)}</td><td class="r">${s.n}</td><td class="r">${nf(nk,s.m)}</td><td class="r">${nf(nk,s.med)}</td><td class="r">${nf(nk,s.sd)}</td></tr>`).join('') + '</tbody>';
+  $('#gr-note').innerHTML = `<b>F(${d1}, ${d2}) = ${fmt(F,2)}, p = ${pFmt(p)}</b>, η² = ${fmt(eta,3)} (share of variation explained by group).<br>
+    ${p<0.05 ? 'At the 5% level, at least one group mean differs from the others.' : 'At the 5% level, there is not enough evidence that the group means differ.'}
+    Largest SD ÷ smallest SD = ${fmt(ratio,2)} ${ratio<2 ? '(under 2, so the equal-spread condition looks reasonable).' : '(2 or more, so the equal-spread condition is doubtful).'}
+    ${dropped ? `<br>${dropped} group${dropped>1?'s':''} with fewer than ${mn} songs left out.` : ''}`;
+}
+
+/* ---------- 6. two-way tables ---------- */
+let ctSel = null;
+function renderCT(){
+  const rk=$('#ct-r').value, ck=$('#ct-c').value, mode=$('#ct-mode').value, merge=$('#ct-merge').checked;
+  const sub=rows.filter(r=>r[rk]!=='Unknown'&&r[ck]!=='Unknown');
+  const rv=sub.map(r=>catOf(r,rk,merge)), cv=sub.map(r=>catOf(r,ck,merge));
+  const R=levels(rk,rv), C=levels(ck,cv), n=sub.length;
+  const O=R.map(a=>C.map(b=>sub.filter((_,i)=>rv[i]===a&&cv[i]===b).length));
+  const rt=O.map(r=>r.reduce((s,x)=>s+x,0)), ctot=C.map((_,j)=>O.reduce((s,r)=>s+r[j],0));
+  const E=R.map((_,i)=>C.map((_,j)=>rt[i]*ctot[j]/n));
+  let chi=0, low=0; O.forEach((r,i)=>r.forEach((o,j)=>{ chi+=(o-E[i][j])**2/E[i][j]; if(E[i][j]<5) low++; }));
+  const df=(R.length-1)*(C.length-1), p=chiP(chi,df);
+  const cell=(i,j)=>{ const o=O[i][j]; if(mode==='row') return pct(o/rt[i]); if(mode==='col') return pct(o/ctot[j]); if(mode==='exp') return fmt(E[i][j],1); return o; };
+  $('#ct-table').innerHTML = `<thead><tr><th>${esc(CAT[rk])} ↓ / ${esc(CAT[ck])} →</th>${C.map(c=>`<th class="r">${esc(c)}</th>`).join('')}<th class="r tot">Total</th></tr></thead><tbody>` +
+    R.map((a,i)=>`<tr><td>${esc(a)}</td>${C.map((b,j)=>`<td data-i="${i}" data-j="${j}" class="${mode==='exp'&&E[i][j]<5?'warn':''}${ctSel&&ctSel.r===a&&ctSel.c===b?' sel':''}">${cell(i,j)}</td>`).join('')}<td class="tot">${rt[i]}</td></tr>`).join('') +
+    `<tr><td class="tot">Total</td>${ctot.map(t=>`<td class="tot">${t}</td>`).join('')}<td class="tot">${n}</td></tr></tbody>`;
+  $('#ct-table').querySelectorAll('td[data-i]').forEach(td=>td.onclick=()=>{ ctSel={r:R[+td.dataset.i], c:C[+td.dataset.j]}; renderCT(); });
+  $('#ct-chi').innerHTML = df<1 ? 'Pick two variables that each have at least two categories.' :
+    `<b>Chi-square test of independence</b><br>χ² = ${fmt(chi,2)}, df = ${df}, p = ${pFmt(p)}<br>
+    ${p<0.05 ? `At the 5% level, ${esc(CAT[rk])} and ${esc(CAT[ck])} appear to be <b>associated</b>.` : `At the 5% level, there is not enough evidence of an association.`}<br>
+    <span class="small">${low} of ${R.length*C.length} expected counts are below 5 (${pct(low/(R.length*C.length))}). ${low/(R.length*C.length)>0.2 ? '<b>More than 20% are below 5, so the chi-square approximation is unreliable here.</b> Try merging categories.' : 'The expected-count condition is met.'} ${n<N?`${N-n} songs with an unknown value are left out.`:''}</span>`;
+  if (ctSel && R.includes(ctSel.r) && C.includes(ctSel.c)){
+    const i=R.indexOf(ctSel.r), j=C.indexOf(ctSel.c), o=O[i][j], A=esc(ctSel.r), B=esc(ctSel.c);
+    const pA=rt[i]/n, pB=ctot[j]/n, pAB=o/n;
+    $('#ct-prob').innerHTML = `<b>A = ${A}, B = ${B}</b> (out of ${n} songs)<br>
+      P(A) = ${rt[i]}/${n} = ${fmt(pA,3)} &nbsp; P(B) = ${ctot[j]}/${n} = ${fmt(pB,3)}<br>
+      P(A and B) = ${o}/${n} = ${fmt(pAB,3)}<br>
+      P(A | B) = ${o}/${ctot[j]} = ${fmt(o/ctot[j],3)} &nbsp; P(B | A) = ${o}/${rt[i]} = ${fmt(o/rt[i],3)}<br>
+      <span class="small">If A and B were independent, P(A and B) would equal P(A) · P(B) = ${fmt(pA*pB,3)}. Here it is ${pAB>pA*pB?'higher':pAB<pA*pB?'lower':'the same'}.</span>`;
+  } else { ctSel=null; $('#ct-prob').innerHTML='Click a cell in the table to see probabilities for it.'; }
+  const col = ck==='genre' ? colorMap(levels('genre',rows.map(r=>catOf(r,'genre',true)))) : colorMap(C);
+  document.getElementById('ct-chart').style.height = Math.max(260, R.length*30+90)+'px';
+  Plotly.react('ct-chart', C.map((b,j)=>({type:'bar', orientation:'h', name:b, y:R, x:R.map((_,i)=>rt[i]?100*O[i][j]/rt[i]:0), customdata:R.map((_,i)=>O[i][j]), marker:{color:col[b]||GREY}, hovertemplate:`${esc(b)}: %{x:.1f}% (%{customdata} songs)<extra>%{y}</extra>`})),
+    lay({barmode:'stack', showlegend:true, legend:{orientation:'h', y:-0.25, font:{size:11}}, xaxis:{title:{text:'% of row'}, range:[0,100]}, yaxis:{autorange:'reversed'}, margin:{l:10,r:12,t:8,b:40}}), CFG);
+}
+
+/* ---------- 7. shuffle ---------- */
+let sim = {trials:0, hits:0, path:[], xc:{}};
+const leadKey = r => r.lead.toLowerCase();
+function eventHit(idx, ev, g){
+  const s=idx.map(i=>rows[i]);
+  if (ev==='repeat'){ const seen=new Set(); for (const r of s){ if (seen.has(leadKey(r))) return true; seen.add(leadKey(r)); } return false; }
+  if (ev==='genre') return s.some(r=>r.genre===g);
+  return s.every(r=>r.english);
+}
+function exactP(ev,k,g){
+  if (ev==='repeat'){
+    const sizes=Object.values(countBy(rows.map(leadKey))); const e=Array(k+1).fill(0); e[0]=1;
+    sizes.forEach(sz=>{ for(let j=k;j>=1;j--) e[j]+=e[j-1]*sz; });
+    return 1-e[k]/choose(N,k);
+  }
+  if (ev==='genre'){ const m=rows.filter(r=>r.genre===g).length; return 1-choose(N-m,k)/choose(N,k); }
+  const m=rows.filter(r=>r.english).length; return choose(m,k)/choose(N,k);
+}
+function resetSim(){ sim={trials:0, hits:0, path:[], xc:{}}; $('#sh-list').innerHTML='<li class="muted">Press "Shuffle once".</li>'; renderShuffle(); }
+function runSim(times){
+  const k=+$('#sh-k').value, ev=$('#sh-ev').value, g=$('#sh-g').value; let last;
+  for (let t=0;t<times;t++){
+    const idx=sampleIdx(N,k); last=idx;
+    sim.trials++; if (eventHit(idx,ev,g)) sim.hits++;
+    sim.path.push(sim.hits/sim.trials);
+    const x=idx.filter(i=>rows[i].genre===g).length; sim.xc[x]=(sim.xc[x]||0)+1;
+  }
+  if (times===1){
+    const s=last.map(i=>rows[i]), cnt=countBy(s.map(leadKey));
+    const isHit = r => ev==='repeat' ? cnt[leadKey(r)]>1 : ev==='genre' ? r.genre===g : !r.english;
+    $('#sh-list').innerHTML = s.map(r=>`<li class="${isHit(r)?'hit':''}">${esc(r.song)} — ${esc(r.artist)} <span class="muted small">(${esc(r.genre)}${ev==='english'?', '+esc(r.langs):''})</span></li>`).join('') +
+      `<li style="list-style:none;margin-top:6px" class="small"><b>Event ${eventHit(last,ev,g)?'happened':'did not happen'}.</b> ${ev==='english'?'Highlighted songs are not in English.':'Highlighted songs are the matches.'}</li>`;
+  }
+  renderShuffle();
+}
+function renderShuffle(){
+  const k=+$('#sh-k').value, ev=$('#sh-ev').value, g=$('#sh-g').value;
+  $('#sh-k-v').textContent=k; $('#sh-g').disabled = false;
+  const ex=exactP(ev,k,g), est = sim.trials ? sim.hits/sim.trials : NaN;
+  $('#sh-stats').innerHTML = `<div><div class="l">Shuffles run</div><div class="big">${sim.trials.toLocaleString()}</div></div>
+    <div><div class="l">Event happened</div><div class="big">${sim.hits.toLocaleString()}</div></div>
+    <div><div class="l">Simulated probability</div><div class="big">${isFinite(est)?fmt(est,3):'—'}</div></div>
+    <div><div class="l">Exact probability</div><div class="big" style="color:var(--accent)">${fmt(ex,3)}</div></div>`;
+  let px=[], py=[]; const L=sim.path.length, step=Math.max(1,Math.floor(L/1500));
+  for (let i=0;i<L;i+=step){ px.push(i+1); py.push(sim.path[i]); } if (L && px[px.length-1]!==L){ px.push(L); py.push(sim.path[L-1]); }
+  Plotly.react('sh-run', [{type:'scatter', mode:'lines', x:px, y:py, line:{color:'#4263eb', width:2}, hovertemplate:'after %{x} shuffles: %{y:.3f}<extra></extra>'}],
+    lay({xaxis:{title:{text:'Number of shuffles'}, type:L>50?'log':'linear'}, yaxis:{title:{text:'Proportion with event'}, range:[0,1]},
+      shapes:[{type:'line', xref:'paper', x0:0, x1:1, y0:ex, y1:ex, line:{color:css('--accent'), dash:'dash', width:2}}],
+      annotations:[{xref:'paper', x:1, y:ex, text:`exact ${fmt(ex,3)}`, showarrow:false, xanchor:'right', yanchor:'bottom', font:{color:css('--accent'), size:11}}]}), CFG);
+  // hypergeometric
+  const m=rows.filter(r=>r.genre===g).length, xs=[...Array(Math.min(k,m)+1).keys()];
+  const pmf=xs.map(x=>choose(m,x)*choose(N-m,k-x)/choose(N,k));
+  $('#sh-hyper-t').textContent = `X = number of ${g} songs in a ${k}-song shuffle: exact hypergeometric distribution (bars) vs. simulation (dots)`;
+  const tr=[{type:'bar', x:xs, y:pmf, name:'Exact', marker:{color:GCOL[g]||'#4263eb', opacity:.75}, hovertemplate:'P(X = %{x}) = %{y:.4f}<extra></extra>'}];
+  if (sim.trials) tr.push({type:'scatter', mode:'markers', name:'Simulated', x:xs, y:xs.map(x=>(sim.xc[x]||0)/sim.trials), marker:{color:css('--text'), size:9, symbol:'diamond'}, hovertemplate:'simulated %{y:.4f}<extra></extra>'});
+  Plotly.react('sh-hyper', tr, lay({xaxis:{title:{text:`Number of ${g} songs`}, dtick:1}, yaxis:{title:{text:'Probability'}}, margin:{l:56,r:12,t:8,b:44}}), CFG);
+  const E=k*m/N, simMean = sim.trials ? Object.entries(sim.xc).reduce((s,[x,c])=>s+x*c,0)/sim.trials : NaN;
+  const formulas = {
+    repeat:`<b>Why so likely?</b> This is the birthday problem. P(no repeat) = (ways to pick ${k} songs with all-different lead artists) ÷ C(${N}, ${k}). Some artists appear several times (Drake leads 4 songs), so the chance of a repeat builds up quickly as k grows.`,
+    genre:`<b>Complement rule:</b> P(at least one ${esc(g)}) = 1 − P(none) = 1 − C(${N-m}, ${k}) ÷ C(${N}, ${k}), since ${m} of the ${N} songs are ${esc(g)}.`,
+    english:`<b>Counting:</b> ${rows.filter(r=>r.english).length} of the ${N} songs have English lyrics, so P(all English) = C(${rows.filter(r=>r.english).length}, ${k}) ÷ C(${N}, ${k}).`
+  };
+  $('#sh-math').innerHTML = formulas[ev] + `<br><b>Expected value:</b> E[X] = k · m / N = ${k} · ${m} / ${N} = ${fmt(E,2)} ${esc(g)} songs per shuffle${isFinite(simMean)?`; the simulation's average is ${fmt(simMean,2)}`:''}.`;
+}
+
+/* ---------- 8. CLT ---------- */
+let clt = {means:[]};
+function cltPop(){ const k=$('#clt-var').value; return rows.filter(r=>r[k]!=null).map(r=>r[k]); }
+function cltDraw(times){
+  const pop=cltPop(), n=+$('#clt-n').value;
+  for (let t=0;t<times;t++){ let s=0; for (let i=0;i<n;i++) s+=pop[Math.floor(Math.random()*pop.length)]; clt.means.push(s/n); }
+  renderCLT();
+}
+function renderCLT(){
+  const k=$('#clt-var').value, n=+$('#clt-n').value, pop=cltPop();
+  $('#clt-n-v').textContent=n;
+  const mu=S.mean(pop), sig=S.sd(pop,true), se=sig/Math.sqrt(n), M=clt.means;
+  const mm = M.length ? S.mean(M) : NaN, sm = M.length>1 ? S.sd(M) : NaN;
+  $('#clt-stats').innerHTML = `<div><div class="l">Population mean μ</div><div class="big">${nf(k,mu)}</div></div>
+    <div><div class="l">Population SD σ</div><div class="big">${nf(k,sig)}</div></div>
+    <div><div class="l">Samples drawn</div><div class="big">${M.length.toLocaleString()}</div></div>
+    <div><div class="l">Mean of sample means</div><div class="big">${isFinite(mm)?nf(k,mm):'—'}</div></div>
+    <div><div class="l">SD of sample means</div><div class="big">${isFinite(sm)?nf(k,sm):'—'}</div></div>
+    <div><div class="l">CLT prediction σ/√n</div><div class="big" style="color:var(--accent)">${nf(k,se)}</div></div>`;
+  Plotly.react('clt-pop', [{type:'histogram', x:pop, nbinsx:25, marker:{color:'#868e96', line:{color:css('--surface'),width:1}}, hovertemplate:'%{x}<br>%{y} songs<extra></extra>'}],
+    lay({xaxis:{title:{text:NUM[k].label}}, yaxis:{title:{text:'Songs'}}, shapes:[{type:'line', xref:'x', yref:'paper', x0:mu, x1:mu, y0:0, y1:1, line:{color:css('--accent'), width:2, dash:'dash'}}]}), CFG);
+  const lo=mu-4*se, hi=mu+4*se, cx=[...Array(121).keys()].map(i=>lo+(hi-lo)*i/120);
+  const tr=[];
+  if (M.length) tr.push({type:'histogram', x:M, histnorm:'probability density', nbinsx:40, marker:{color:'#4263eb', opacity:.7, line:{color:css('--surface'),width:1}}, hovertemplate:'%{x}<extra></extra>'});
+  tr.push({type:'scatter', mode:'lines', x:cx, y:cx.map(x=>normPdf(x,mu,se)), line:{color:css('--accent'), width:2.5}, hoverinfo:'skip'});
+  Plotly.react('clt-means', tr, lay({xaxis:{title:{text:`Sample mean of ${NUM[k].label} (n = ${n})`}}, yaxis:{title:{text:'Density'}, showticklabels:false}}), CFG);
+}
+
+/* ---------- 9. confidence intervals ---------- */
+let ci = {list:[]};
+function ciPop(){ const k=$('#ci-var').value; return rows.filter(r=>r[k]!=null).map(r=>r[k]); }
+function ciDraw(times){
+  const pop=ciPop(), n=+$('#ci-n').value, conf=+$('#ci-lvl').value, mu=S.mean(pop), t=tCrit(conf,n-1);
+  for (let i=0;i<times;i++){
+    const s=[...Array(n)].map(()=>pop[Math.floor(Math.random()*pop.length)]), m=S.mean(s), sd=S.sd(s), me=t*sd/Math.sqrt(n);
+    ci.list.push({m, lo:m-me, hi:m+me, hit: m-me<=mu && mu<=m+me});
+  }
+  renderCI();
+}
+function renderCI(){
+  const k=$('#ci-var').value, n=+$('#ci-n').value, conf=+$('#ci-lvl').value, pop=ciPop(), mu=S.mean(pop);
+  $('#ci-n-v').textContent=n;
+  const L=ci.list, hits=L.filter(c=>c.hit).length, show=L.slice(-100), off=L.length-show.length;
+  const avgW = L.length ? S.mean(L.map(c=>c.hi-c.lo)) : NaN;
+  $('#ci-stats').innerHTML = `<div><div class="l">True mean μ</div><div class="big">${nf(k,mu)}</div></div>
+    <div><div class="l">Intervals drawn</div><div class="big">${L.length}</div></div>
+    <div><div class="l">Captured μ</div><div class="big">${hits}</div></div>
+    <div><div class="l">Capture rate</div><div class="big" style="color:var(--accent)">${L.length?pct(hits/L.length):'—'}</div></div>
+    <div><div class="l">Average width</div><div class="big">${isFinite(avgW)?nf(k,avgW):'—'}</div></div>
+    <div><div class="l">t* (df = ${n-1})</div><div class="big">${fmt(tCrit(conf,n-1),3)}</div></div>`;
+  const seg = (want) => { const x=[], y=[]; show.forEach((c,i)=>{ if (c.hit===want){ x.push(c.lo,c.hi,null); y.push(off+i+1,off+i+1,null); } }); return {x,y}; };
+  const h=seg(true), m=seg(false);
+  Plotly.react('ci-chart', [
+    {type:'scatter', mode:'lines', x:h.x, y:h.y, line:{color:'#4263eb', width:2}, name:'Captured μ', hoverinfo:'skip'},
+    {type:'scatter', mode:'lines', x:m.x, y:m.y, line:{color:css('--bad'), width:2.5}, name:'Missed μ', hoverinfo:'skip'},
+    {type:'scatter', mode:'markers', x:show.map(c=>c.m), y:show.map((_,i)=>off+i+1), marker:{color:show.map(c=>c.hit?'#4263eb':css('--bad')), size:5}, text:show.map(c=>`x̄ = ${nf(k,c.m)}<br>interval ${nf(k,c.lo)} to ${nf(k,c.hi)}`), hovertemplate:'%{text}<extra></extra>', showlegend:false}
+  ], lay({showlegend:true, legend:{orientation:'h', y:-0.15}, xaxis:{title:{text:NUM[k].label}}, yaxis:{title:{text:'Sample number'}},
+     shapes:[{type:'line', xref:'x', yref:'paper', x0:mu, x1:mu, y0:0, y1:1, line:{color:css('--text'), width:2}}],
+     annotations: L.length ? [] : [{xref:'paper', yref:'paper', x:.5, y:.5, text:'Press "Draw 50 intervals"', showarrow:false, font:{color:css('--muted'), size:14}}]}), CFG);
+}
+
+/* ---------- 10. data table ---------- */
+const COLS = [['song','Song'],['artist','Artist'],['genre','Genre'],['sub','Subgenre'],['rel','Released'],['up','Uploaded'],['len','Length'],['views','Views'],['country','Country'],['langs','Languages']];
+let sortK='id', sortDir=1;
+function renderTable(){
+  const q=$('#tbl-q').value.trim().toLowerCase();
+  let rs = rows.filter(r=>!q || [r.song,r.artist,r.genre,r.sub,r.country,r.langs,String(r.rel)].join(' ').toLowerCase().includes(q));
+  rs = rs.slice().sort((a,b)=>{ const x=a[sortK], y=b[sortK]; if (x==null) return 1; if (y==null) return -1; return (typeof x==='number' ? x-y : String(x).localeCompare(String(y)))*sortDir; });
+  $('#tbl-n').textContent = `${rs.length} of ${N} songs`;
+  $('#tbl').innerHTML = `<thead><tr><th>#</th>${COLS.map(([k,t])=>`<th data-k="${k}" class="${['rel','up','len','views'].includes(k)?'r':''}">${t}${sortK===k?(sortDir>0?' ▲':' ▼'):''}</th>`).join('')}<th></th></tr></thead><tbody>` +
+    rs.map(r=>`<tr><td class="muted">${r.id}</td><td class="song">${esc(r.song)}</td><td>${esc(r.artist)}</td><td><span class="pill" style="background:${GCOL[r.genre]}"></span>${esc(r.genre)}</td><td>${esc(r.sub)}</td><td class="r">${r.rel??'—'}</td><td class="r">${r.up}</td><td class="r">${mmss(r.len)}</td><td class="r">${abbr(r.views)}</td><td>${esc(r.country)}</td><td>${esc(r.langs)}</td>
+      <td><a href="https://www.youtube.com/results?search_query=${encodeURIComponent(r.artist+' '+r.song)}" target="_blank" rel="noopener" title="Search YouTube">▶</a></td></tr>`).join('') + '</tbody>';
+  $('#tbl').querySelectorAll('th[data-k]').forEach(th=>th.onclick=()=>{ const k=th.dataset.k; if (sortK===k) sortDir*=-1; else { sortK=k; sortDir=1; } renderTable(); });
+}
+
+/* ---------- wiring ---------- */
+fill($('#one-var'), numEntries, 'len');
+fill($('#one-genre'), [['All','All genres']].concat(GENRES.map(g=>[g,`${g} (${TOTALS.genre[g]})`])), 'All');
+fill($('#cat-var'), catEntries, 'genre');
+fill($('#sc-x'), numEntries, 'up'); fill($('#sc-y'), numEntries, 'logv');
+fill($('#sc-c'), catEntries.filter(([k])=>!['sub','country','decade'].includes(k)), 'genre');
+fill($('#gr-num'), numEntries, 'len');
+fill($('#gr-cat'), catEntries, 'genre');
+fill($('#ct-r'), catEntries, 'genre'); fill($('#ct-c'), catEntries, 'era');
+fill($('#sh-g'), GENRES.filter(g=>g!=='Unknown').map(g=>[g,`${g} (${TOTALS.genre[g]} songs)`]), 'Pop');
+fill($('#clt-var'), numEntries.filter(([k])=>['len','views','logv','rel','gap'].includes(k)), 'views');
+fill($('#ci-var'), numEntries.filter(([k])=>['len','logv','rel','up'].includes(k)), 'len');
+
+['#one-var','#one-genre','#one-bins','#one-lines'].forEach(s=>$(s).addEventListener('input', renderOne));
+$('#one-song').addEventListener('input', renderOne);
+$('#cat-var').addEventListener('input', renderCat);
+['#sc-x','#sc-y','#sc-c','#sc-line','#sc-jit'].forEach(s=>$(s).addEventListener('input', renderScatter));
+['#gr-num','#gr-cat','#gr-min'].forEach(s=>$(s).addEventListener('input', renderGroups));
+['#ct-r','#ct-c','#ct-mode','#ct-merge'].forEach(s=>$(s).addEventListener('input', ()=>{ ctSel=null; renderCT(); }));
+$('#ct-mode').addEventListener('input', renderCT);
+['#sh-k','#sh-ev','#sh-g'].forEach(s=>$(s).addEventListener('input', resetSim));
+$('#sh-1').onclick=()=>runSim(1); $('#sh-1000').onclick=()=>runSim(1000); $('#sh-reset').onclick=resetSim;
+['#clt-var','#clt-n'].forEach(s=>$(s).addEventListener('input', ()=>{ clt.means=[]; renderCLT(); }));
+$('#clt-1').onclick=()=>cltDraw(1); $('#clt-100').onclick=()=>cltDraw(100); $('#clt-1000').onclick=()=>cltDraw(1000); $('#clt-reset').onclick=()=>{ clt.means=[]; renderCLT(); };
+['#ci-var','#ci-n','#ci-lvl'].forEach(s=>$(s).addEventListener('input', ()=>{ ci.list=[]; renderCI(); }));
+$('#ci-50').onclick=()=>ciDraw(50); $('#ci-reset').onclick=()=>{ ci.list=[]; renderCI(); };
+$('#tbl-q').addEventListener('input', renderTable);
+
+$('#data-src').textContent = `Data loaded from ${DATA_SRC} (${DATA.length} songs).`;
+function renderAll(){ renderOverview(); renderOne(); renderCat(); renderScatter(); renderGroups(); renderCT(); renderShuffle(); renderCLT(); renderCI(); renderTable(); }
+if (!window.Plotly){ document.querySelector('main').insertAdjacentHTML('afterbegin','<div class="callout">The charting library could not load. Charts need an internet connection.</div>'); }
+else { renderAll(); matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderAll); }
+</script>
+</body>
+</html>
